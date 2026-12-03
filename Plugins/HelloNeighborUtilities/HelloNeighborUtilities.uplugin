@@ -1,0 +1,25 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "Hello Neighbor Utilities",
+	"Description": "Modular utilities for Hello Neighbor fan projects. Includes a drop-in save system that works with any GameInstance, GameMode and Actor/Object.",
+	"Category": "Gameplay",
+	"CreatedBy": "ChumbleDev",
+	"CanContainContent": false,
+	"IsBetaVersion": true,
+	"Installed": false,
+	"EngineVersion": "4.27.0",
+	"Modules": [
+		{
+			"Name": "HelloNeighborUtilities",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "HelloNeighborUtilitiesEditor",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit"
+		}
+	]
+}
