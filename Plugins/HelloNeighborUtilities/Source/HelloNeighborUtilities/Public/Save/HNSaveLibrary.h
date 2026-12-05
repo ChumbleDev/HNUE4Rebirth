@@ -56,6 +56,28 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject", DisplayName = "HN Get Latest Save"))
 	static FHNSlotData HNGetLatestSave(const UObject* WorldContextObject, bool& bFound, bool bIncludeAutosaves = true);
 
+	/** Finds a save by name ("sf_4", "HNRSave_0"...). bFound is false when it does not exist. */
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject", DisplayName = "HN Get Save by Name"))
+	static FHNSlotData HNGetSaveByName(const UObject* WorldContextObject, const FString& SaveName, bool& bFound);
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject", DisplayName = "HN Get All Saves"))
+	static TArray<FHNSlotData> HNGetAllSaves(const UObject* WorldContextObject, bool bIncludeAutosaves = true);
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject", DisplayName = "HN Get Saves with Tag"))
+	static TArray<FHNSlotData> HNGetSavesWithTag(const UObject* WorldContextObject, FName Tag, bool bIncludeAutosaves = true);
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject", DisplayName = "HN Get Latest Save with Tag"))
+	static FHNSlotData HNGetLatestSaveWithTag(const UObject* WorldContextObject, FName Tag, bool& bFound, bool bIncludeAutosaves = true);
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject", DisplayName = "HN Has Any Saves"))
+	static bool HNHasAnySaves(const UObject* WorldContextObject);
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject", DisplayName = "HN Delete Save"))
+	static void HNDeleteSave(const UObject* WorldContextObject, const FString& SaveName);
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject", DisplayName = "HN Rename Save"))
+	static bool HNRenameSave(const UObject* WorldContextObject, const FString& SaveName, const FString& NewName);
+
 	/** Call before starting a new game so old saves are not applied to the first level. */
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save", meta = (WorldContext = "WorldContextObject"))
 	static void HNStartNewGame(const UObject* WorldContextObject);

@@ -22,11 +22,12 @@ over time, each as its own self-contained piece.
    - [Save tags and Clear Saves](#save-tags-and-clear-saves)
    - [Project settings](#project-settings)
    - [Save file layout](#save-file-layout)
-4. [JSON object (`HN JSON`)](#json-object-hn-json)
-5. [Editor toolbar](#editor-toolbar)
-6. [Blueprint reference](#blueprint-reference)
-7. [Migrating from IgorSaves](#migrating-from-igorsaves)
-8. [Project layout & extending](#project-layout--extending)
+4. [Object Extensions](#object-extensions)
+5. [JSON object (`HN JSON`)](#json-object-hn-json)
+6. [Editor toolbar](#editor-toolbar)
+7. [Blueprint reference](#blueprint-reference)
+8. [Migrating from IgorSaves](#migrating-from-igorsaves)
+9. [Project layout & extending](#project-layout--extending)
 
 ---
 
@@ -47,6 +48,7 @@ Everything appears in Blueprint under the **Hello Neighbor** category.
 | Rotating autosaves + user saves | `autosave0..N` that cycle on a timer, plus unlimited named user saves. |
 | Custom save names | `HNRSave_0`, `HNSaveGame_3`... blank falls back to `sf_0`. |
 | Save tags | Several tags per save; projects choose which tags survive **Clear Saves**. |
+| Object Extensions | Component-like logic you can add to **any** object, with Post Begin Play and four tick groups. |
 | Encrypted files | AES-256 with a per-project key. |
 | `HN JSON` | Blueprint-friendly JSON object, including a wildcard get/set for any variable type. |
 | Editor toolbar | **Clear Saves** / **Clear All Saves** button (bin with a red X, the same icon as the editor's Delete action). |
@@ -103,8 +105,14 @@ Common one-node calls (any Blueprint with a world context):
 | `HN Load Active Save` | Reloads the active save (last loaded or written this session). False if there is none. |
 | `HN Continue Latest Save` | Same as Load Save, for the newest save. |
 | `HN Get Latest Save` | Returns the newest save's info (`Found`, file name, level, date, tags) without loading it. |
+| `HN Get Save by Name` | Info for one save ("sf_4", "HNRSave_0"); `Found` is false if it does not exist. |
+| `HN Get All Saves` / `HN Get Saves with Tag` / `HN Get Latest Save with Tag` | Query the slot list. |
+| `HN Has Any Saves` / `HN Delete Save` / `HN Rename Save` | Housekeeping. |
 | `HN Start New Game` | Forgets the active save so the first level isn't overwritten by an old one. |
 | `HN Clear Saves (Include Protected)` | Delete saves at runtime (same rules as the toolbar). |
+
+The **HN Save Game Subsystem** also has: `Get Saves by Level`, `Get Saves with Any Tag` / `All Tags`, `Get Latest User Save` / `Latest Autosave` / `Oldest Save`,
+`Continue Latest Save with Tag`, `Set Save Tags` / `Add Save Tag` / `Remove Save Tag` (edit tags of an existing save), `Rename Save` (user saves only).
 
 For the full API use **Get HN Save Game Subsystem** (slot list, info, delete, tags, `On Save Game` event) and
 **Get HN Save World Subsystem** (`Set Saving Enabled`, `Is Level Loaded`, `On Level Loaded`, `Load Level Objects`, registration).
@@ -193,6 +201,51 @@ Keys have the PIE prefix (`UEDPIE_0_`) stripped, so saves made in the editor loa
 
 ---
 
+## Object Extensions
+
+An **Object Extension** is a small reusable piece of logic that you attach to *any* object, like an Actor Component, but
+it is not limited to actors: it works on actors, components, the GameInstance, widgets, or any plain `UObject`.
+(Other names for the same idea: Blueprint Extensions, BP Extensions, Base Extensions.)
+
+**Make one:** Content Browser > Blueprint Class > pick **HN Object Extension** as the parent. Open it and use the events:
+
+| Event | When |
+|---|---|
+| `Event Begin Play` | The owner is ready (for actors: it has begun play) and the extension starts. |
+| `Event Post Begin Play` | One frame later. Everything created in Begin Play exists now, so bind widget/component events here. |
+| `Event End Play (Reason)` | The owner ended play, was destroyed, the world is closing, or the extension was removed. |
+| `Event Tick Pre Physics` | Before physics starts (normal gameplay logic). |
+| `Event Tick During Physics` | While physics simulates. |
+| `Event Tick Post Physics` | After physics (read simulated results). |
+| `Event Tick Post Update Work` | After animation/movement updates (cameras, things that follow other things). |
+| `Event Activated` / `Event Deactivated` | `Activate` / `Deactivate` were called (or Auto Activate ran). |
+
+Ticking is **off by default**: tick the groups you need in the extension's **Class Defaults** (`Tick Pre Physics`, ...,
+`Tick Interval`, `Tick When Paused`) or switch them at runtime with `Set Tick Group Enabled`. Inactive extensions do not tick.
+
+**Add one:** the `Add Object Extension by Class` node (works on any object; `Unique` returns the existing one instead of a
+second copy; `Tags` adds extension tags), or put an **HN Extensions** component on an actor and list the extensions in
+its details (class list, or *Instanced Extensions* to tweak values per actor).
+
+**Find them:**
+
+| Node | Returns |
+|---|---|
+| `Get Extension by Class` / `Get Extensions by Class` | First / all extensions of that class (child classes match). The output pin takes the class you pick. |
+| `Get Extension by Tag` / `Get Extensions by Tag` | By extension tag (`Extension Tags` on the extension, or the `Tags` pin when adding). |
+| `Get Extension by Interface` / `Get Extensions by Interface` | Extensions whose class implements an interface. |
+| `Has Extension of Class` / `with Tag` / `with Interface` | Booleans. |
+| `Get All Extensions`, `Get Extension Count` | Everything on the owner. |
+| `Remove Object Extension`, `... by Class`, `... by Tag` | Ends and removes extensions (End Play runs). |
+
+Inside an extension: `Get Extension Owner`, `Get Extension Owner Actor`, `Add/Remove/Has Extension Tag`, `Remove Extension`.
+`Get World` works, so Delay, Get Player Controller and similar world-context nodes can be used inside extensions.
+
+Notes: extensions only run in game worlds (not in the editor preview). Actors end their extensions automatically; for other
+owners End Play runs when the world is torn down or within about a second after the owner is destroyed.
+
+---
+
 ## JSON object (`HN JSON`)
 `UHNJson` is the object passed to your `On Save` / `On Load` events. Nodes live under **Hello Neighbor > JSON**:
 get/set for Bool, String, Float, Integer(64), Vector, Rotator, Transform, nested objects, and arrays of these, plus
@@ -233,6 +286,7 @@ Source/HelloNeighborUtilities/        Runtime module
   Public|Private/Core            settings, log category
   Public|Private/Json            UHNJson
   Public|Private/Save            save system
+  Public|Private/Extensions      Object Extensions
 Source/HelloNeighborUtilitiesEditor/  Editor module (toolbar)
 ```
 New utilities get their own folder under `Core`-style siblings (e.g. `Source/HelloNeighborUtilities/Public/<Feature>/`)

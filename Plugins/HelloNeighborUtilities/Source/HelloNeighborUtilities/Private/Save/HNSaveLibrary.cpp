@@ -123,6 +123,52 @@ FHNSlotData UHNSaveLibrary::HNGetLatestSave(const UObject* WorldContextObject, b
 	return SaveSys ? SaveSys->GetLatestSave(bFound, bIncludeAutosaves) : FHNSlotData();
 }
 
+FHNSlotData UHNSaveLibrary::HNGetSaveByName(const UObject* WorldContextObject, const FString& SaveName, bool& bFound)
+{
+	bFound = false;
+	UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetSaveByName(SaveName, bFound) : FHNSlotData();
+}
+
+TArray<FHNSlotData> UHNSaveLibrary::HNGetAllSaves(const UObject* WorldContextObject, bool bIncludeAutosaves)
+{
+	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetAllSaves(bIncludeAutosaves, true, true) : TArray<FHNSlotData>();
+}
+
+TArray<FHNSlotData> UHNSaveLibrary::HNGetSavesWithTag(const UObject* WorldContextObject, FName Tag, bool bIncludeAutosaves)
+{
+	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetSavesWithTag(Tag, bIncludeAutosaves) : TArray<FHNSlotData>();
+}
+
+FHNSlotData UHNSaveLibrary::HNGetLatestSaveWithTag(const UObject* WorldContextObject, FName Tag, bool& bFound, bool bIncludeAutosaves)
+{
+	bFound = false;
+	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetLatestSaveWithTag(Tag, bFound, bIncludeAutosaves) : FHNSlotData();
+}
+
+bool UHNSaveLibrary::HNHasAnySaves(const UObject* WorldContextObject)
+{
+	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	return SaveSys && SaveSys->HasAnySaves();
+}
+
+void UHNSaveLibrary::HNDeleteSave(const UObject* WorldContextObject, const FString& SaveName)
+{
+	if (UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject))
+	{
+		SaveSys->DeleteSave(SaveName);
+	}
+}
+
+bool UHNSaveLibrary::HNRenameSave(const UObject* WorldContextObject, const FString& SaveName, const FString& NewName)
+{
+	UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	return SaveSys && SaveSys->RenameSave(SaveName, NewName);
+}
+
 void UHNSaveLibrary::HNStartNewGame(const UObject* WorldContextObject)
 {
 	if (UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject))

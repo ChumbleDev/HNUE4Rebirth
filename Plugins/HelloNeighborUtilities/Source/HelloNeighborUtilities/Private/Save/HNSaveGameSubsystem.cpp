@@ -33,6 +33,16 @@ namespace
 		return !SaveName.IsEmpty() && FPlatformFileManager::Get().GetPlatformFile().FileExists(*UHNSaveGameSubsystem::GetSavePath(SaveName));
 	}
 
+	FString NormalizeSaveName(const FString& Name)
+	{
+		return FPaths::GetBaseFilename(Name.TrimStartAndEnd());
+	}
+
+	bool LevelNamesMatch(const FString& A, const FString& B)
+	{
+		return A.Equals(B, ESearchCase::IgnoreCase) || FPaths::GetBaseFilename(A).Equals(FPaths::GetBaseFilename(B), ESearchCase::IgnoreCase);
+	}
+
 	bool JsonToString(const TSharedPtr<FJsonObject>& Json, FString& OutString)
 	{
 		if (!Json.IsValid())
@@ -416,6 +426,249 @@ TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesWithTag(FName Tag, bool bInclu
 	return Result;
 }
 
+const FHNSlotData* UHNSaveGameSubsystem::FindSlot(const FString& NormalizedName) const
+{
+	for (const TMap<FString, FHNSlotData>* Map : { &UsersavesData, &AutosavesData })
+	{
+		if (const FHNSlotData* Exact = Map->Find(NormalizedName))
+		{
+			return Exact;
+		}
+		for (const TPair<FString, FHNSlotData>& Pair : *Map)
+		{
+			if (Pair.Key.Equals(NormalizedName, ESearchCase::IgnoreCase))
+			{
+				return &Pair.Value;
+			}
+		}
+	}
+	return nullptr;
+}
+
+FHNSlotData UHNSaveGameSubsystem::GetSaveByName(const FString& SaveName, bool& bFound)
+{
+	const FString Name = NormalizeSaveName(SaveName);
+	bFound = false;
+	if (Name.IsEmpty())
+	{
+		return FHNSlotData();
+	}
+
+	const FHNSlotData* Slot = FindSlot(Name);
+	if (!Slot)
+	{
+		LoadSlotIndex();
+		Slot = FindSlot(Name);
+	}
+	if (Slot && IsSaveFileUsable(Slot->FileName))
+	{
+		bFound = true;
+		return *Slot;
+	}
+	return FHNSlotData();
+}
+
+bool UHNSaveGameSubsystem::HasAnySaves() const
+{
+	return GetAllSaves(true, false, true).Num() > 0;
+}
+
+TArray<FHNSlotData> UHNSaveGameSubsystem::GetUserSaves() const
+{
+	TArray<FHNSlotData> Result = GetAllSaves(false, true, true);
+	return Result;
+}
+
+TArray<FHNSlotData> UHNSaveGameSubsystem::GetAutosaves() const
+{
+	TArray<FHNSlotData> Result = GetAllSaves(true, true, true);
+	Result.RemoveAll([](const FHNSlotData& Slot) { return !Slot.bAutosave; });
+	return Result;
+}
+
+TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesByLevel(const FString& LevelName, bool bIncludeAutosaves) const
+{
+	TArray<FHNSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
+	Result.RemoveAll([&LevelName](const FHNSlotData& Slot) { return !LevelNamesMatch(Slot.LevelName, LevelName); });
+	return Result;
+}
+
+TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesWithAnyTag(const TArray<FName>& Tags, bool bIncludeAutosaves) const
+{
+	TArray<FHNSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
+	Result.RemoveAll([&Tags](const FHNSlotData& Slot)
+	{
+		for (const FName& Tag : Tags)
+		{
+			if (Slot.HasTag(Tag))
+			{
+				return false;
+			}
+		}
+		return true;
+	});
+	return Result;
+}
+
+TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesWithAllTags(const TArray<FName>& Tags, bool bIncludeAutosaves) const
+{
+	TArray<FHNSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
+	Result.RemoveAll([&Tags](const FHNSlotData& Slot)
+	{
+		for (const FName& Tag : Tags)
+		{
+			if (!Slot.HasTag(Tag))
+			{
+				return true;
+			}
+		}
+		return false;
+	});
+	return Result;
+}
+
+FHNSlotData UHNSaveGameSubsystem::GetLatestSaveWithTag(FName Tag, bool& bFound, bool bIncludeAutosaves) const
+{
+	const TArray<FHNSlotData> Saves = GetSavesWithTag(Tag, bIncludeAutosaves);
+	bFound = Saves.Num() > 0;
+	return bFound ? Saves[0] : FHNSlotData();
+}
+
+FHNSlotData UHNSaveGameSubsystem::GetLatestUserSave(bool& bFound) const
+{
+	const TArray<FHNSlotData> Saves = GetUserSaves();
+	bFound = Saves.Num() > 0;
+	return bFound ? Saves[0] : FHNSlotData();
+}
+
+FHNSlotData UHNSaveGameSubsystem::GetLatestAutosave(bool& bFound) const
+{
+	const TArray<FHNSlotData> Saves = GetAutosaves();
+	bFound = Saves.Num() > 0;
+	return bFound ? Saves[0] : FHNSlotData();
+}
+
+FHNSlotData UHNSaveGameSubsystem::GetOldestSave(bool& bFound, bool bIncludeAutosaves) const
+{
+	const TArray<FHNSlotData> Saves = GetAllSaves(bIncludeAutosaves, true, true);
+	bFound = Saves.Num() > 0;
+	return bFound ? Saves.Last() : FHNSlotData();
+}
+
+bool UHNSaveGameSubsystem::ContinueLatestSaveWithTag(FName Tag, bool bIncludeAutosaves)
+{
+	bool bFound = false;
+	const FHNSlotData Slot = GetLatestSaveWithTag(Tag, bFound, bIncludeAutosaves);
+	if (!bFound)
+	{
+		UE_LOG(LogHNUtilities, Warning, TEXT("ContinueLatestSaveWithTag: no save carries the tag '%s'."), *Tag.ToString());
+		return false;
+	}
+	return LoadSlotFile(Slot.FileName);
+}
+
+bool UHNSaveGameSubsystem::RenameSave(const FString& SaveName, const FString& NewName)
+{
+	bool bFound = false;
+	FHNSlotData Slot = GetSaveByName(SaveName, bFound);
+	if (!bFound || Slot.bAutosave)
+	{
+		UE_LOG(LogHNUtilities, Warning, TEXT("RenameSave: '%s' is not a user save."), *SaveName);
+		return false;
+	}
+
+	const FString Clean = FPaths::MakeValidFileName(NormalizeSaveName(NewName));
+	if (Clean.IsEmpty() || Clean.StartsWith(AutosavePrefix, ESearchCase::IgnoreCase)
+		|| Clean.Equals(GameParamsFile, ESearchCase::IgnoreCase) || Clean.Equals(OtherSettingsFile, ESearchCase::IgnoreCase))
+	{
+		UE_LOG(LogHNUtilities, Warning, TEXT("RenameSave: '%s' is not a valid or is a reserved save name."), *NewName);
+		return false;
+	}
+	if (FindSlot(Clean) || IsSaveFileUsable(Clean))
+	{
+		UE_LOG(LogHNUtilities, Warning, TEXT("RenameSave: a save named '%s' already exists."), *Clean);
+		return false;
+	}
+
+	if (!IFileManager::Get().Move(*GetSavePath(Clean), *GetSavePath(Slot.FileName)))
+	{
+		UE_LOG(LogHNUtilities, Warning, TEXT("RenameSave: could not move the file of '%s'."), *Slot.FileName);
+		return false;
+	}
+
+	const bool bWasActive = ActiveSlot.IsValidSlot() && ActiveSlot.FileName.Equals(Slot.FileName, ESearchCase::IgnoreCase);
+	UsersavesData.Remove(Slot.FileName);
+	Slot.FileName = Clean;
+	UsersavesData.Add(Clean, Slot);
+	if (bWasActive)
+	{
+		ActiveSlot = Slot;
+	}
+	SaveSettingsInternal();
+	return true;
+}
+
+bool UHNSaveGameSubsystem::SetSaveTags(const FString& SaveName, const TArray<FName>& Tags)
+{
+	bool bFound = false;
+	const FHNSlotData Slot = GetSaveByName(SaveName, bFound);
+	TSharedPtr<FJsonObject> Root;
+	if (!bFound || !ReadSave(Slot.FileName, Root) || !Root.IsValid())
+	{
+		UE_LOG(LogHNUtilities, Warning, TEXT("SetSaveTags: could not read save '%s'."), *SaveName);
+		return false;
+	}
+
+	TArray<FName> Final = Tags;
+	if (Slot.bAutosave)
+	{
+		Final.AddUnique(FName(TEXT("Autosave")));
+	}
+	TArray<TSharedPtr<FJsonValue>> Values;
+	TSet<FName> Seen;
+	for (const FName& Tag : Final)
+	{
+		if (!Tag.IsNone() && !Seen.Contains(Tag))
+		{
+			Seen.Add(Tag);
+			Values.Add(MakeShared<FJsonValueString>(Tag.ToString()));
+		}
+	}
+	Root->SetArrayField(TEXT("Tags"), Values);
+
+	// WriteSave makes the written file the active save; rewriting tags must not change what is active.
+	const FHNSlotData PreviousActive = ActiveSlot;
+	const bool bOk = WriteSave(Slot.bAutosave ? EHNSaveType::Auto : EHNSaveType::User, Slot.FileName, Root);
+	ActiveSlot = PreviousActive;
+	return bOk;
+}
+
+bool UHNSaveGameSubsystem::AddSaveTag(const FString& SaveName, FName Tag)
+{
+	bool bFound = false;
+	FHNSlotData Slot = GetSaveByName(SaveName, bFound);
+	if (!bFound || Tag.IsNone())
+	{
+		return false;
+	}
+	TArray<FName> Tags = Slot.Tags;
+	Tags.AddUnique(Tag);
+	return SetSaveTags(Slot.FileName, Tags);
+}
+
+bool UHNSaveGameSubsystem::RemoveSaveTag(const FString& SaveName, FName Tag)
+{
+	bool bFound = false;
+	FHNSlotData Slot = GetSaveByName(SaveName, bFound);
+	if (!bFound)
+	{
+		return false;
+	}
+	TArray<FName> Tags = Slot.Tags;
+	Tags.Remove(Tag);
+	return SetSaveTags(Slot.FileName, Tags);
+}
+
 bool UHNSaveGameSubsystem::IsSaveProtected(const FHNSlotData& Slot)
 {
 	for (const FName& Protected : UHNUtilitiesSettings::Get()->ProtectedSaveTags)
@@ -582,8 +835,9 @@ void UHNSaveGameSubsystem::ClearActiveSave()
 	ActiveSlot = FHNSlotData();
 }
 
-void UHNSaveGameSubsystem::DeleteSave(const FString& SaveName)
+void UHNSaveGameSubsystem::DeleteSave(const FString& InSaveName)
 {
+	const FString SaveName = NormalizeSaveName(InSaveName);
 	AutosavesData.Remove(SaveName);
 	UsersavesData.Remove(SaveName);
 

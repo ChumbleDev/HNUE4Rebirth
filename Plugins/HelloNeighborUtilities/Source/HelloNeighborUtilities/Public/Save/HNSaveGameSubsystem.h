@@ -56,6 +56,49 @@ public:
 	bool HasActiveSave() const { return ActiveSlot.IsValidSlot(); }
 
 	/**
+	 * Finds a save by name. Tolerant: "sf_4", "SF_4", "sf_4.sav" all work. If the name is unknown the slot list is
+	 * refreshed from disk once. bFound is false (and the slot empty) when there is no such readable save.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	FHNSlotData GetSaveByName(const FString& SaveName, bool& bFound);
+
+	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
+	bool HasAnySaves() const;
+
+	/** Every user save (sf_N / custom names), newest first. */
+	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
+	TArray<FHNSlotData> GetUserSaves() const;
+
+	/** Every autosave, newest first. */
+	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
+	TArray<FHNSlotData> GetAutosaves() const;
+
+	/** Saves made in a level. LevelName can be the full path ("/Game/Maps/Demolevel") or just "Demolevel". Newest first. */
+	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
+	TArray<FHNSlotData> GetSavesByLevel(const FString& LevelName, bool bIncludeAutosaves = true) const;
+
+	/** Saves that have at least one of the tags. Newest first. */
+	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
+	TArray<FHNSlotData> GetSavesWithAnyTag(const TArray<FName>& Tags, bool bIncludeAutosaves = true) const;
+
+	/** Saves that have every one of the tags. Newest first. */
+	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
+	TArray<FHNSlotData> GetSavesWithAllTags(const TArray<FName>& Tags, bool bIncludeAutosaves = true) const;
+
+	/** The newest save carrying Tag. */
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	FHNSlotData GetLatestSaveWithTag(FName Tag, bool& bFound, bool bIncludeAutosaves = true) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	FHNSlotData GetLatestUserSave(bool& bFound) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	FHNSlotData GetLatestAutosave(bool& bFound) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	FHNSlotData GetOldestSave(bool& bFound, bool bIncludeAutosaves = true) const;
+
+	/**
 	 * File name for a user save. Prefix blank = "sf_". Slot < 0 picks the next free number for that prefix.
 	 * Example: ("HNRSave", -1) -> "HNRSave_3".
 	 */
@@ -83,6 +126,27 @@ public:
 	/** Same as LoadSlotFile, using the newest save. */
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
 	bool ContinueLatestSave();
+
+	/** Loads the newest save that carries Tag. False if there is none. */
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	bool ContinueLatestSaveWithTag(FName Tag, bool bIncludeAutosaves = true);
+
+	/**
+	 * Renames a user save file (the name is its file name, e.g. "sf_3" -> "Chapter1_Start").
+	 * Fails for autosaves, reserved names (autosave*, gp, os) and names already in use.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	bool RenameSave(const FString& SaveName, const FString& NewName);
+
+	/** Replaces the tags stored in an existing save (autosaves always keep their "Autosave" tag). */
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	bool SetSaveTags(const FString& SaveName, const TArray<FName>& Tags);
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	bool AddSaveTag(const FString& SaveName, FName Tag);
+
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	bool RemoveSaveTag(const FString& SaveName, FName Tag);
 
 	/** Forget the active save (call this for "New Game"). Files stay on disk. */
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
@@ -157,6 +221,7 @@ public:
 	static int32 ClearSavesOnDisk(bool bIncludeProtected, int32* OutKept = nullptr, int32* OutUnreadable = nullptr);
 
 private:
+	const FHNSlotData* FindSlot(const FString& NormalizedName) const;
 	void LoadSlotIndex();
 	bool ReadSettingsFile(const FString& FileName, UHNJson* Target) const;
 	void WriteSettingsFile(const FString& FileName, UHNJson* Source) const;
