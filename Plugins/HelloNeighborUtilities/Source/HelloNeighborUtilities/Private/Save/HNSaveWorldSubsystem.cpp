@@ -2,10 +2,10 @@
 
 #include "Core/HNLog.h"
 #include "Core/HNUtilitiesSettings.h"
-#include "Json/HNJson.h"
+#include "Json/JsonData.h"
 #include "Save/HNSaveGameSubsystem.h"
-#include "Save/HNSaveable.h"
-#include "Save/HNSaveableComponent.h"
+#include "Save/Saveable.h"
+#include "Save/SaveableComponent.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
@@ -40,15 +40,15 @@ namespace
 		return Path;
 	}
 
-	bool MakeActorTarget(AActor* Actor, FHNSaveTarget& Out)
+	bool MakeActorTarget(AActor* Actor, FSaveTarget& Out)
 	{
 		if (!IsValid(Actor))
 		{
 			return false;
 		}
 
-		const bool bInterface = Actor->GetClass()->ImplementsInterface(UHNSaveable::StaticClass());
-		UHNSaveableComponent* Component = Actor->FindComponentByClass<UHNSaveableComponent>();
+		const bool bInterface = Actor->GetClass()->ImplementsInterface(USaveable::StaticClass());
+		USaveableComponent* Component = Actor->FindComponentByClass<USaveableComponent>();
 		if (!bInterface && !Component)
 		{
 			return false;
@@ -61,47 +61,47 @@ namespace
 		return true;
 	}
 
-	bool HasInterface(const FHNSaveTarget& T)
+	bool HasInterface(const FSaveTarget& T)
 	{
-		return T.Object && T.Object->GetClass()->ImplementsInterface(UHNSaveable::StaticClass());
+		return T.Object && T.Object->GetClass()->ImplementsInterface(USaveable::StaticClass());
 	}
 
-	bool IsSkipped(const FHNSaveTarget& T)
+	bool IsSkipped(const FSaveTarget& T)
 	{
 		if (T.Component && !T.Component->bSaveEnabled)
 		{
 			return true;
 		}
-		return HasInterface(T) && IHNSaveable::Execute_HNSkipSave(T.Object);
+		return HasInterface(T) && ISaveable::Execute_ShouldSkipSave(T.Object);
 	}
 
-	EHNSaveLifecycle GetLifecycle(const FHNSaveTarget& T)
+	ESaveLifecycle GetLifecycle(const FSaveTarget& T)
 	{
 		if (!T.Actor)
 		{
-			return EHNSaveLifecycle::Persistent; // registered objects can't be spawned or destroyed
+			return ESaveLifecycle::Persistent; // registered objects can't be spawned or destroyed
 		}
-		if (T.Component && T.Component->Lifecycle == EHNSaveLifecycle::Persistent)
+		if (T.Component && T.Component->Lifecycle == ESaveLifecycle::Persistent)
 		{
-			return EHNSaveLifecycle::Persistent;
+			return ESaveLifecycle::Persistent;
 		}
-		if (HasInterface(T) && IHNSaveable::Execute_HNGetLifecycle(T.Object) == EHNSaveLifecycle::Persistent)
+		if (HasInterface(T) && ISaveable::Execute_GetSaveLifecycle(T.Object) == ESaveLifecycle::Persistent)
 		{
-			return EHNSaveLifecycle::Persistent;
+			return ESaveLifecycle::Persistent;
 		}
-		return EHNSaveLifecycle::Dynamic;
+		return ESaveLifecycle::Dynamic;
 	}
 
-	bool WantsTransform(const FHNSaveTarget& T)
+	bool WantsTransform(const FSaveTarget& T)
 	{
 		return T.Actor && (!T.Component || T.Component->bSaveTransform);
 	}
 
-	void DispatchPreSave(const FHNSaveTarget& T)
+	void DispatchPreSave(const FSaveTarget& T)
 	{
 		if (HasInterface(T))
 		{
-			IHNSaveable::Execute_HNOnPreSave(T.Object);
+			ISaveable::Execute_OnPreSave(T.Object);
 		}
 		if (T.Component)
 		{
@@ -109,11 +109,11 @@ namespace
 		}
 	}
 
-	void DispatchSave(const FHNSaveTarget& T, UHNJson* Json)
+	void DispatchSave(const FSaveTarget& T, UJsonData* Json)
 	{
 		if (HasInterface(T))
 		{
-			IHNSaveable::Execute_HNOnSave(T.Object, Json);
+			ISaveable::Execute_OnSave(T.Object, Json);
 		}
 		if (T.Component)
 		{
@@ -121,11 +121,11 @@ namespace
 		}
 	}
 
-	void DispatchLoad(const FHNSaveTarget& T, UHNJson* Json)
+	void DispatchLoad(const FSaveTarget& T, UJsonData* Json)
 	{
 		if (HasInterface(T))
 		{
-			IHNSaveable::Execute_HNOnLoad(T.Object, Json);
+			ISaveable::Execute_OnLoad(T.Object, Json);
 		}
 		if (T.Component)
 		{
@@ -134,11 +134,11 @@ namespace
 		}
 	}
 
-	void DispatchPostLoad(const FHNSaveTarget& T)
+	void DispatchPostLoad(const FSaveTarget& T)
 	{
 		if (HasInterface(T))
 		{
-			IHNSaveable::Execute_HNOnPostLoad(T.Object);
+			ISaveable::Execute_OnPostLoad(T.Object);
 		}
 		if (T.Component)
 		{
@@ -263,9 +263,9 @@ bool UHNSaveWorldSubsystem::RegisterSaveableObject(UObject* Object, const FStrin
 	{
 		return false;
 	}
-	if (!Object->GetClass()->ImplementsInterface(UHNSaveable::StaticClass()))
+	if (!Object->GetClass()->ImplementsInterface(USaveable::StaticClass()))
 	{
-		UE_LOG(LogHNUtilities, Warning, TEXT("RegisterSaveableObject: %s does not implement HN Saveable"), *GetNameSafe(Object));
+		UE_LOG(LogHNUtilities, Warning, TEXT("RegisterSaveableObject: %s does not implement the Saveable interface"), *GetNameSafe(Object));
 		return false;
 	}
 	RegisteredObjects.Add(TEXT("Object:") + Key, Object);
@@ -283,7 +283,7 @@ void UHNSaveWorldSubsystem::UnregisterSaveableObject(UObject* Object)
 	}
 }
 
-void UHNSaveWorldSubsystem::GatherTargets(TArray<FHNSaveTarget>& OutTargets) const
+void UHNSaveWorldSubsystem::GatherTargets(TArray<FSaveTarget>& OutTargets) const
 {
 	OutTargets.Reset();
 
@@ -291,7 +291,7 @@ void UHNSaveWorldSubsystem::GatherTargets(TArray<FHNSaveTarget>& OutTargets) con
 	{
 		for (TActorIterator<AActor> It(World); It; ++It)
 		{
-			FHNSaveTarget Target;
+			FSaveTarget Target;
 			if (MakeActorTarget(*It, Target))
 			{
 				OutTargets.Add(Target);
@@ -303,7 +303,7 @@ void UHNSaveWorldSubsystem::GatherTargets(TArray<FHNSaveTarget>& OutTargets) con
 	{
 		if (UObject* Object = Pair.Value.Get())
 		{
-			FHNSaveTarget Target;
+			FSaveTarget Target;
 			Target.Object = Object;
 			Target.Key = Pair.Key;
 			OutTargets.Add(Target);
@@ -312,22 +312,149 @@ void UHNSaveWorldSubsystem::GatherTargets(TArray<FHNSaveTarget>& OutTargets) con
 }
 
 // -------------------------------------------------------------------------------------------------------------
+// Reading save data
+// -------------------------------------------------------------------------------------------------------------
+
+bool UHNSaveWorldSubsystem::MakeTargetFor(UObject* Object, FSaveTarget& OutTarget) const
+{
+	if (!IsValid(Object))
+	{
+		return false;
+	}
+	if (AActor* Actor = Cast<AActor>(Object))
+	{
+		if (MakeActorTarget(Actor, OutTarget))
+		{
+			return true;
+		}
+	}
+	for (const TPair<FString, TWeakObjectPtr<UObject>>& Pair : RegisteredObjects)
+	{
+		if (Pair.Value.Get() == Object)
+		{
+			OutTarget = FSaveTarget();
+			OutTarget.Object = Object;
+			OutTarget.Key = Pair.Key;
+			return true;
+		}
+	}
+	return false;
+}
+
+UJsonData* UHNSaveWorldSubsystem::GetSavedObjectDataByKey(const FString& Key, const FString& LevelName, const FString& SaveName, bool& bFound)
+{
+	bFound = false;
+	UHNSaveGameSubsystem* SaveSys = GetSaveGameSubsystem();
+	if (!SaveSys || Key.IsEmpty())
+	{
+		return nullptr;
+	}
+
+	TSharedPtr<FJsonObject> Root;
+	const FString Name = FPaths::GetBaseFilename(SaveName.TrimStartAndEnd());
+	const bool bRead = Name.IsEmpty() ? SaveSys->ReadActiveOrLatestSave(Root) : SaveSys->ReadSave(Name, Root);
+	if (!bRead || !Root.IsValid())
+	{
+		return nullptr;
+	}
+
+	const TSharedPtr<FJsonObject>* Maps = nullptr;
+	const TSharedPtr<FJsonObject>* Level = nullptr;
+	const TSharedPtr<FJsonObject>* Objects = nullptr;
+	const TSharedPtr<FJsonObject>* Entry = nullptr;
+	const FString LevelKey = LevelName.IsEmpty() ? GetLevelKey() : StripPIEPrefix(LevelName);
+
+	if (Root->TryGetObjectField(TEXT("Maps"), Maps) && Maps
+		&& (*Maps)->TryGetObjectField(LevelKey, Level) && Level
+		&& (*Level)->TryGetObjectField(TEXT("Objects"), Objects) && Objects
+		&& (*Objects)->TryGetObjectField(Key, Entry) && Entry && Entry->IsValid())
+	{
+		UJsonData* Json = NewObject<UJsonData>(this);
+		Json->JsonParsed = *Entry;
+		bFound = true;
+		return Json;
+	}
+	return nullptr;
+}
+
+UJsonData* UHNSaveWorldSubsystem::GetSavedObjectData(UObject* Object, const FString& SaveName, bool& bFound)
+{
+	bFound = false;
+	FSaveTarget Target;
+	if (!MakeTargetFor(Object, Target))
+	{
+		UE_LOG(LogHNUtilities, Warning, TEXT("GetSavedObjectData: '%s' is not saveable (no Saveable interface/component, or it was never registered)."), *GetNameSafe(Object));
+		return nullptr;
+	}
+	return GetSavedObjectDataByKey(Target.Key, FString(), SaveName, bFound);
+}
+
+UJsonData* UHNSaveWorldSubsystem::GetLoadedObjectData(UObject* Object, bool& bFound)
+{
+	bFound = false;
+	FSaveTarget Target;
+	if (!MakeTargetFor(Object, Target))
+	{
+		return nullptr;
+	}
+	if (UJsonData* const* Found = LoadedData.Find(Target.Key))
+	{
+		if (IsValid(*Found))
+		{
+			bFound = true;
+			return *Found;
+		}
+	}
+	return nullptr;
+}
+
+UJsonData* UHNSaveWorldSubsystem::CaptureObjectData(UObject* Object, bool& bFound)
+{
+	bFound = false;
+	FSaveTarget Target;
+	if (!MakeTargetFor(Object, Target))
+	{
+		UE_LOG(LogHNUtilities, Warning, TEXT("CaptureObjectData: '%s' is not saveable (no Saveable interface/component, or it was never registered)."), *GetNameSafe(Object));
+		return nullptr;
+	}
+
+	DispatchPreSave(Target);
+
+	UJsonData* Json = NewObject<UJsonData>(this);
+	Json->JsonParsed = MakeShared<FJsonObject>();
+	Json->JsonParsed->SetNumberField(TEXT("Lifecycle"), static_cast<int32>(GetLifecycle(Target)));
+	if (Target.Actor)
+	{
+		Json->JsonParsed->SetStringField(TEXT("Class"), FSoftClassPath(Target.Actor->GetClass()).ToString());
+		Json->JsonParsed->SetStringField(TEXT("Name"), Target.Actor->GetName());
+		if (WantsTransform(Target))
+		{
+			Json->SetValueAsTransform(TEXT("Transform"), Target.Actor->GetActorTransform());
+		}
+	}
+	DispatchSave(Target, Json);
+
+	bFound = true;
+	return Json;
+}
+
+// -------------------------------------------------------------------------------------------------------------
 // Save
 // -------------------------------------------------------------------------------------------------------------
 
 bool UHNSaveWorldSubsystem::SaveGame(int32 Slot)
 {
-	FHNSaveParams Params;
+	FSaveGameParams Params;
 	Params.SelectedSlot = Slot;
-	return SaveWithParams(EHNSaveType::User, Params);
+	return SaveWithParams(ESaveType::User, Params);
 }
 
-bool UHNSaveWorldSubsystem::SaveLevel(const FHNSaveParams& SaveParams)
+bool UHNSaveWorldSubsystem::SaveLevel(const FSaveGameParams& SaveParams)
 {
-	return SaveWithParams(EHNSaveType::Auto, SaveParams);
+	return SaveWithParams(ESaveType::Auto, SaveParams);
 }
 
-bool UHNSaveWorldSubsystem::SaveWithParams(EHNSaveType Type, const FHNSaveParams& SaveParams)
+bool UHNSaveWorldSubsystem::SaveWithParams(ESaveType Type, const FSaveGameParams& SaveParams)
 {
 	UHNSaveGameSubsystem* SaveSys = GetSaveGameSubsystem();
 	if (!SaveSys)
@@ -338,12 +465,12 @@ bool UHNSaveWorldSubsystem::SaveWithParams(EHNSaveType Type, const FHNSaveParams
 	const UHNUtilitiesSettings* Settings = UHNUtilitiesSettings::Get();
 	const bool bSaveObjects = SaveParams.bSaveObjects && bSavingEnabled;
 
-	const FString FileName = (Type == EHNSaveType::Auto)
+	const FString FileName = (Type == ESaveType::Auto)
 		                         ? FString::Printf(TEXT("autosave%d"), SaveSys->GetCurrentAutosaveSlot())
 		                         : SaveSys->MakeUserSaveFileName(SaveParams.SaveName, SaveParams.SelectedSlot);
 
 	TArray<FName> Tags = SaveParams.Tags;
-	if (Type == EHNSaveType::Auto)
+	if (Type == ESaveType::Auto)
 	{
 		Tags.AddUnique(FName(TEXT("Autosave")));
 	}
@@ -408,10 +535,10 @@ bool UHNSaveWorldSubsystem::SaveWithParams(EHNSaveType Type, const FHNSaveParams
 		TSharedPtr<FJsonObject> ObjectsJson = MakeShared<FJsonObject>();
 		LevelJson->SetObjectField(TEXT("Objects"), ObjectsJson);
 
-		TArray<FHNSaveTarget> Targets;
+		TArray<FSaveTarget> Targets;
 		GatherTargets(Targets);
 
-		for (const FHNSaveTarget& Target : Targets)
+		for (const FSaveTarget& Target : Targets)
 		{
 			if (IsSkipped(Target))
 			{
@@ -420,7 +547,7 @@ bool UHNSaveWorldSubsystem::SaveWithParams(EHNSaveType Type, const FHNSaveParams
 
 			DispatchPreSave(Target);
 
-			UHNJson* Json = NewObject<UHNJson>(this);
+			UJsonData* Json = NewObject<UJsonData>(this);
 			Json->JsonParsed = MakeShared<FJsonObject>();
 			ObjectsJson->SetObjectField(Target.Key, Json->JsonParsed);
 
@@ -447,7 +574,7 @@ bool UHNSaveWorldSubsystem::SaveWithParams(EHNSaveType Type, const FHNSaveParams
 // Load
 // -------------------------------------------------------------------------------------------------------------
 
-bool UHNSaveWorldSubsystem::TrySpawnMissing(const FString& Key, const TSharedPtr<FJsonObject>& ObjectJson, FHNSaveTarget& OutTarget)
+bool UHNSaveWorldSubsystem::TrySpawnMissing(const FString& Key, const TSharedPtr<FJsonObject>& ObjectJson, FSaveTarget& OutTarget)
 {
 	UWorld* World = GetWorld();
 	if (!World || Key.StartsWith(TEXT("Object:")))
@@ -457,7 +584,7 @@ bool UHNSaveWorldSubsystem::TrySpawnMissing(const FString& Key, const TSharedPtr
 
 	int32 Lifecycle = 0;
 	ObjectJson->TryGetNumberField(TEXT("Lifecycle"), Lifecycle);
-	if (static_cast<EHNSaveLifecycle>(Lifecycle) == EHNSaveLifecycle::Persistent)
+	if (static_cast<ESaveLifecycle>(Lifecycle) == ESaveLifecycle::Persistent)
 	{
 		return false;
 	}
@@ -477,7 +604,7 @@ bool UHNSaveWorldSubsystem::TrySpawnMissing(const FString& Key, const TSharedPtr
 
 	FTransform Transform = FTransform::Identity;
 	{
-		UHNJson* Wrapper = NewObject<UHNJson>(this);
+		UJsonData* Wrapper = NewObject<UJsonData>(this);
 		Wrapper->JsonParsed = ObjectJson;
 		Wrapper->GetValueAsTransform(TEXT("Transform"), Transform);
 	}
@@ -537,8 +664,9 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 		&& (*MapsJson)->TryGetObjectField(GetLevelKey(), LevelJson) && LevelJson;
 	const bool bHasObjects = bLevelInSave && (*LevelJson)->TryGetObjectField(TEXT("Objects"), ObjectsJson) && ObjectsJson;
 
-	TArray<FHNSaveTarget> Targets;
+	TArray<FSaveTarget> Targets;
 	GatherTargets(Targets);
+	LoadedData.Empty();
 
 	int32 NumInSave = 0;
 	int32 NumRestored = 0;
@@ -582,7 +710,7 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 			}
 			else
 			{
-				FHNSaveTarget Spawned;
+				FSaveTarget Spawned;
 				if (TrySpawnMissing(Pair.Key, ObjectJson, Spawned))
 				{
 					Index = Targets.Add(Spawned);
@@ -598,10 +726,10 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 			}
 			++NumRestored;
 
-			const FHNSaveTarget& Target = Targets[Index];
+			const FSaveTarget& Target = Targets[Index];
 			RestoredKeys.Add(Pair.Key);
 
-			UHNJson* Json = NewObject<UHNJson>(this);
+			UJsonData* Json = NewObject<UJsonData>(this);
 			Json->JsonParsed = ObjectJson;
 
 			if (WantsTransform(Target) && ObjectJson->HasField(TEXT("Transform")))
@@ -613,21 +741,22 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 				}
 			}
 
+			LoadedData.Add(Pair.Key, Json);
 			DispatchLoad(Target, Json);
 		}
 
 		// Dynamic actors that exist now but were not part of the save were removed before it was made.
-		for (const FHNSaveTarget& Target : Targets)
+		for (const FSaveTarget& Target : Targets)
 		{
 			if (Target.Actor && !RestoredKeys.Contains(Target.Key)
-				&& !IsSkipped(Target) && GetLifecycle(Target) == EHNSaveLifecycle::Dynamic)
+				&& !IsSkipped(Target) && GetLifecycle(Target) == ESaveLifecycle::Dynamic)
 			{
 				Target.Actor->Destroy();
 			}
 		}
 	}
 
-	for (const FHNSaveTarget& Target : Targets)
+	for (const FSaveTarget& Target : Targets)
 	{
 		if (IsValid(Target.Object) && !(Target.Actor && Target.Actor->IsPendingKill()))
 		{
@@ -643,7 +772,7 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 	}
 	if (Targets.Num() - NumSpawned == 0)
 	{
-		UE_LOG(LogHNUtilities, Warning, TEXT("  No actor in this level implements HN Saveable or has an HN Saveable Component, so nothing receives HN On Load."));
+		UE_LOG(LogHNUtilities, Warning, TEXT("  No actor in this level implements Saveable or has a Saveable Component, so nothing receives On Load."));
 	}
 
 	bLevelLoaded = bHasObjects;

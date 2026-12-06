@@ -1,11 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "HNSaveTypes.generated.h"
+#include "SaveTypes.generated.h"
 
 /** Who requested the save. Decides the file name (autosaveN / sf_N). */
 UENUM(BlueprintType)
-enum class EHNSaveType : uint8
+enum class ESaveType : uint8
 {
 	Auto UMETA(DisplayName = "Autosave"),
 	User UMETA(DisplayName = "User Save")
@@ -13,7 +13,7 @@ enum class EHNSaveType : uint8
 
 /** What happens to an object when a save is loaded and the object does not match the save. */
 UENUM(BlueprintType)
-enum class EHNSaveLifecycle : uint8
+enum class ESaveLifecycle : uint8
 {
 	/**
 	 * Placed or spawned at runtime and fully owned by the save: it is re-spawned if it is
@@ -26,7 +26,7 @@ enum class EHNSaveLifecycle : uint8
 
 /** Summary of one save file (what a "Load Game" menu needs). */
 USTRUCT(BlueprintType)
-struct HELLONEIGHBORUTILITIES_API FHNSlotData
+struct HELLONEIGHBORUTILITIES_API FSaveSlotData
 {
 	GENERATED_BODY()
 
@@ -89,7 +89,7 @@ struct HELLONEIGHBORUTILITIES_API FHNSlotData
 
 /** Options for a save request. */
 USTRUCT(BlueprintType)
-struct HELLONEIGHBORUTILITIES_API FHNSaveParams
+struct HELLONEIGHBORUTILITIES_API FSaveGameParams
 {
 	GENERATED_BODY()
 
@@ -113,5 +113,5 @@ struct HELLONEIGHBORUTILITIES_API FHNSaveParams
 	TArray<FName> Tags;
 };
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FHNOnSaveGame, bool, bSuccess);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FHNOnLevelLoaded, bool, bLevelWasInSave);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSaveGameEvent, bool, bSuccess);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FLevelLoadedEvent, bool, bLevelWasInSave);

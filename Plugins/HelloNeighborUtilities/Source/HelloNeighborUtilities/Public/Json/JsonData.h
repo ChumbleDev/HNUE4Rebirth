@@ -6,15 +6,15 @@
 #include "UObject/NoExportTypes.h"
 #include "JsonObjectConverter.h"
 #include "Core/HNLog.h"
-#include "HNJson.generated.h"
+#include "JsonData.generated.h"
 
-#define HNFindFProperty(ClassName, VariableName) ClassName::StaticClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(ClassName, VariableName))
+#define JsonFindFProperty(ClassName, VariableName) ClassName::StaticClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(ClassName, VariableName))
 
 DECLARE_DYNAMIC_DELEGATE_OneParam(FUploadSaveState, bool, bSuccess);
 
 
-UCLASS(Blueprintable, DisplayName="HN JSON", meta=(ScriptName="HNJson"))
-class HELLONEIGHBORUTILITIES_API UHNJson : public UObject
+UCLASS(Blueprintable, DisplayName="Json Data", meta=(ScriptName="JsonData"))
+class HELLONEIGHBORUTILITIES_API UJsonData : public UObject
 {
 	GENERATED_BODY()
 
@@ -90,32 +90,32 @@ public:
 	* Создает объект, определенный как массив.
 	*/ 
 	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON")
-		bool CreateObjectValue(FString FieldName, UHNJson*& ObjectValue);
+		bool CreateObjectValue(FString FieldName, UJsonData*& ObjectValue);
 	
 	/*
 	* Serves as a support for accurately retrieving data from an object array.
 	* Служит поддержкой для точного извлечения данных из объекта-массива.
 	*/ 
 	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON")
-		bool GetValueAsObject(FString FieldName, UHNJson*& ObjectValue);
+		bool GetValueAsObject(FString FieldName, UJsonData*& ObjectValue);
 	/*
 	* Serves to simple retrieving data from an object array.
 	* Служит для простого получения данных из объекта-массива.
 	*/
 	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON")
-		bool GetValueAsObjects(FString FieldName, TArray<UHNJson*>& ObjectsValue);
+		bool GetValueAsObjects(FString FieldName, TArray<UJsonData*>& ObjectsValue);
 	/*
 	* Get object by name from an object array. Use with GetValueAsObject().
 	* Получить объект по имени из объекта-массива. Используйте с GetValueAsObject().
 	*/
 	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON")
-		bool GetObjectByKey(const FString& FieldName, UHNJson*& ReturnObject);
+		bool GetObjectByKey(const FString& FieldName, UJsonData*& ReturnObject);
 	/*
 	* Get name of an object from an object array. Use with GetValueAsObject().
 	* Получить имя объекта из объекта-массива. Используйте с GetValueAsObject().
 	*/
 	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON")
-		FString GetRootFieldName(UHNJson* ChildJsonObject);
+		FString GetRootFieldName(UJsonData* ChildJsonObject);
 	/*
 	* Get object names of an object array. Use with GetValueAsObject().
 	* Получить имена объектов из объекта-массива. Используйте с GetValueAsObject().
@@ -184,12 +184,12 @@ public:
 		bool GetValueAsInteger64Array(FString FieldName, TArray<int64>& Integer64Array);
 
 
-	// Variable must be defined as UPROPERTY in header file. Use: HNFindFProperty(AMyActor, MyVariable);
+	// Variable must be defined as UPROPERTY in header file. Use: JsonFindFProperty(AMyActor, MyVariable);
 	void SetValueAsWildcard(FString FieldName, FProperty* Property, void* ValuePtr)
 	{
 		if (Property)
 		{
-			JsonParsed->SetField(FieldName, UHNJson::SetupValueWildcard(Property, ValuePtr));
+			JsonParsed->SetField(FieldName, UJsonData::SetupValueWildcard(Property, ValuePtr));
 		}
 		else
 		{
@@ -203,7 +203,7 @@ public:
 		void K2_SetValueAsWildcard(FString FieldName, const UStruct* Value) {};
 		DECLARE_FUNCTION(execK2_SetValueAsWildcard)
 		{
-			UHNJson* Target = (UHNJson*)P_THIS_OBJECT;
+			UJsonData* Target = (UJsonData*)P_THIS_OBJECT;
 
 			P_GET_STRUCT_REF(FString, FieldName);
 
@@ -214,16 +214,16 @@ public:
 
 			P_FINISH;
 
-			Target->JsonParsed->SetField(FieldName, UHNJson::SetupValueWildcard(Prop, Ptr));
+			Target->JsonParsed->SetField(FieldName, UJsonData::SetupValueWildcard(Prop, Ptr));
 		}
 
 
-	// Variable must be defined as UPROPERTY in header file. Use: HNFindFProperty(AMyActor, MyVariable);
+	// Variable must be defined as UPROPERTY in header file. Use: JsonFindFProperty(AMyActor, MyVariable);
 	void GetValueAsWildcard(FString FieldName, FProperty* Property, void* ValuePtr)
 	{
 		if (IsValid(this) && JsonParsed.IsValid())
 		{
-			TSharedRef<FJsonValue> InJsonValue = UHNJson::ReceiveValueWildcard(Property, JsonParsed->TryGetField(FieldName));
+			TSharedRef<FJsonValue> InJsonValue = UJsonData::ReceiveValueWildcard(Property, JsonParsed->TryGetField(FieldName));
 
 			if (InJsonValue->Type != EJson::None && InJsonValue->Type != EJson::Null)
 			{
@@ -238,7 +238,7 @@ public:
 	void K2_GetValueAsWildcard(FString FieldName, UStruct*& Value) {}
 	DECLARE_FUNCTION(execK2_GetValueAsWildcard)
 	{
-		UHNJson* Target = (UHNJson*)P_THIS_OBJECT;
+		UJsonData* Target = (UJsonData*)P_THIS_OBJECT;
 		P_GET_STRUCT_REF(FString, FieldName);
 
 		Stack.Step(Stack.Object, NULL);
@@ -248,7 +248,7 @@ public:
 
 		P_FINISH;
 
-		TSharedRef<FJsonValue> InJsonValue = UHNJson::ReceiveValueWildcard(Prop, Target->JsonParsed->TryGetField(FieldName));
+		TSharedRef<FJsonValue> InJsonValue = UJsonData::ReceiveValueWildcard(Prop, Target->JsonParsed->TryGetField(FieldName));
 
 		if (InJsonValue->Type != EJson::None && InJsonValue->Type != EJson::Null)
 		{

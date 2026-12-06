@@ -1,10 +1,10 @@
 // (c) XenFFly
 
-#include "Json/HNJson.h"
+#include "Json/JsonData.h"
 
 
 
-bool UHNJson::GetValueAsBool(FString FieldName, bool& BoolValue)
+bool UJsonData::GetValueAsBool(FString FieldName, bool& BoolValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -13,7 +13,7 @@ bool UHNJson::GetValueAsBool(FString FieldName, bool& BoolValue)
     else return false;
 }
 
-bool UHNJson::SetValueAsBool(FString FieldName, bool BoolValue)
+bool UJsonData::SetValueAsBool(FString FieldName, bool BoolValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -25,7 +25,7 @@ bool UHNJson::SetValueAsBool(FString FieldName, bool BoolValue)
 }
 
 
-bool UHNJson::GetValueAsString(FString FieldName, FString& StringValue)
+bool UJsonData::GetValueAsString(FString FieldName, FString& StringValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -34,7 +34,7 @@ bool UHNJson::GetValueAsString(FString FieldName, FString& StringValue)
     else return false;
 }
 
-bool UHNJson::SetValueAsString(FString FieldName, FString StringValue)
+bool UJsonData::SetValueAsString(FString FieldName, FString StringValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -45,7 +45,7 @@ bool UHNJson::SetValueAsString(FString FieldName, FString StringValue)
 }
 
 
-bool UHNJson::GetValueAsVector(FString FieldName, FVector& VectorValue)
+bool UJsonData::GetValueAsVector(FString FieldName, FVector& VectorValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -66,7 +66,7 @@ bool UHNJson::GetValueAsVector(FString FieldName, FVector& VectorValue)
     else return false;
 }
 
-bool UHNJson::SetValueAsVector(FString FieldName, FVector VectorValue)
+bool UJsonData::SetValueAsVector(FString FieldName, FVector VectorValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -82,7 +82,7 @@ bool UHNJson::SetValueAsVector(FString FieldName, FVector VectorValue)
 }
 
 
-bool UHNJson::GetValueAsRotator(FString FieldName, FRotator& RotatorValue)
+bool UJsonData::GetValueAsRotator(FString FieldName, FRotator& RotatorValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -103,7 +103,7 @@ bool UHNJson::GetValueAsRotator(FString FieldName, FRotator& RotatorValue)
     else return false;
 }
 
-bool UHNJson::SetValueAsRotator(FString FieldName, FRotator RotatorValue)
+bool UJsonData::SetValueAsRotator(FString FieldName, FRotator RotatorValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -119,7 +119,7 @@ bool UHNJson::SetValueAsRotator(FString FieldName, FRotator RotatorValue)
 }
 
 
-bool UHNJson::GetValueAsTransform(FString FieldName, FTransform& TransformValue)
+bool UJsonData::GetValueAsTransform(FString FieldName, FTransform& TransformValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -165,7 +165,7 @@ bool UHNJson::GetValueAsTransform(FString FieldName, FTransform& TransformValue)
     else return false;
 }
 
-bool UHNJson::SetValueAsTransform(FString FieldName, FTransform TransformValue)
+bool UJsonData::SetValueAsTransform(FString FieldName, FTransform TransformValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -201,7 +201,7 @@ bool UHNJson::SetValueAsTransform(FString FieldName, FTransform TransformValue)
 }
 
 
-bool UHNJson::GetValueAsFloat(FString FieldName, float& FloatValue)
+bool UJsonData::GetValueAsFloat(FString FieldName, float& FloatValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -213,7 +213,7 @@ bool UHNJson::GetValueAsFloat(FString FieldName, float& FloatValue)
     else return false;
 }
 
-bool UHNJson::SetValueAsFloat(FString FieldName, float FloatValue)
+bool UJsonData::SetValueAsFloat(FString FieldName, float FloatValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -224,7 +224,7 @@ bool UHNJson::SetValueAsFloat(FString FieldName, float FloatValue)
 }
 
 
-bool UHNJson::GetValueAsInteger(FString FieldName, int32& IntegerValue)
+bool UJsonData::GetValueAsInteger(FString FieldName, int32& IntegerValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -233,7 +233,7 @@ bool UHNJson::GetValueAsInteger(FString FieldName, int32& IntegerValue)
     else return false;
 }
 
-bool UHNJson::SetValueAsInteger(FString FieldName, int32 IntegerValue)
+bool UJsonData::SetValueAsInteger(FString FieldName, int32 IntegerValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -243,7 +243,7 @@ bool UHNJson::SetValueAsInteger(FString FieldName, int32 IntegerValue)
     else return false;
 }
 
-bool UHNJson::GetValueAsInteger64(FString FieldName, int64& Integer64Value)
+bool UJsonData::GetValueAsInteger64(FString FieldName, int64& Integer64Value)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -252,7 +252,7 @@ bool UHNJson::GetValueAsInteger64(FString FieldName, int64& Integer64Value)
     else return false;
 }
 
-bool UHNJson::SetValueAsInteger64(FString FieldName, int64 Integer64Value)
+bool UJsonData::SetValueAsInteger64(FString FieldName, int64 Integer64Value)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -262,7 +262,7 @@ bool UHNJson::SetValueAsInteger64(FString FieldName, int64 Integer64Value)
     else return false;
 }
 
-bool UHNJson::GetValueAsObject(FString FieldName, UHNJson*& ObjectValue)
+bool UJsonData::GetValueAsObject(FString FieldName, UJsonData*& ObjectValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -272,7 +272,7 @@ bool UHNJson::GetValueAsObject(FString FieldName, UHNJson*& ObjectValue)
         if (Resp) 
         {
 
-            ObjectValue = NewObject<UHNJson>(this);
+            ObjectValue = NewObject<UJsonData>(this);
 
             ObjectValue->JsonParsed = *JsonParsedPtr;
 
@@ -286,7 +286,7 @@ bool UHNJson::GetValueAsObject(FString FieldName, UHNJson*& ObjectValue)
     return false;
 }
 
-bool UHNJson::HasField(FString FieldName)
+bool UJsonData::HasField(FString FieldName)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -295,7 +295,7 @@ bool UHNJson::HasField(FString FieldName)
     return false;
 }
 
-bool UHNJson::GetValueAsObjects(FString FieldName, TArray<UHNJson*>& ObjectsValue)
+bool UJsonData::GetValueAsObjects(FString FieldName, TArray<UJsonData*>& ObjectsValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -304,7 +304,7 @@ bool UHNJson::GetValueAsObjects(FString FieldName, TArray<UHNJson*>& ObjectsValu
         {
             for (auto& Pair : (*RootObject)->Values)
             {
-                UHNJson* ObjectJSON = NewObject<UHNJson>(this);
+                UJsonData* ObjectJSON = NewObject<UJsonData>(this);
                 ObjectJSON->JsonParsed = Pair.Value->AsObject();
                 ObjectsValue.Add(ObjectJSON);
             }
@@ -315,7 +315,7 @@ bool UHNJson::GetValueAsObjects(FString FieldName, TArray<UHNJson*>& ObjectsValu
     else return false;
 }
 
-TSharedRef<FJsonValue> UHNJson::SetupValueWildcard(FProperty* Property, void* ValuePtr)
+TSharedRef<FJsonValue> UJsonData::SetupValueWildcard(FProperty* Property, void* ValuePtr)
 {
     if (ValuePtr == NULL || Property == NULL)
     {
@@ -404,7 +404,7 @@ TSharedRef<FJsonValue> UHNJson::SetupValueWildcard(FProperty* Property, void* Va
     }
 }
 
-TSharedRef<FJsonValue> UHNJson::ReceiveValueWildcard(FProperty* Property, TSharedPtr<FJsonValue> Value)
+TSharedRef<FJsonValue> UJsonData::ReceiveValueWildcard(FProperty* Property, TSharedPtr<FJsonValue> Value)
 {
     if (!Value.IsValid() || Value->IsNull() || Property == NULL)
     {
@@ -499,14 +499,14 @@ TSharedRef<FJsonValue> UHNJson::ReceiveValueWildcard(FProperty* Property, TShare
     else return Value.ToSharedRef();
 }
 
-bool UHNJson::GetObjectByKey(const FString& FieldName, UHNJson*& ReturnObject)
+bool UJsonData::GetObjectByKey(const FString& FieldName, UJsonData*& ReturnObject)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
         const TSharedPtr<FJsonObject>* SubObject;
         if (JsonParsed->TryGetObjectField(FieldName, SubObject))
         {
-            ReturnObject = NewObject<UHNJson>(this);
+            ReturnObject = NewObject<UJsonData>(this);
             ReturnObject->JsonParsed = *SubObject;
             return true;
         }
@@ -517,7 +517,7 @@ bool UHNJson::GetObjectByKey(const FString& FieldName, UHNJson*& ReturnObject)
     return false;
 }
 
-FString UHNJson::GetRootFieldName(UHNJson* ChildJsonObject)
+FString UJsonData::GetRootFieldName(UJsonData* ChildJsonObject)
 {
     if (IsValid(this) && JsonParsed.IsValid() && JsonParsed.IsValid())
     {
@@ -534,7 +534,7 @@ FString UHNJson::GetRootFieldName(UHNJson* ChildJsonObject)
     return FString();
 }
 
-bool UHNJson::CreateObjectValue(FString FieldName, UHNJson*& ObjectValue)
+bool UJsonData::CreateObjectValue(FString FieldName, UJsonData*& ObjectValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -546,7 +546,7 @@ bool UHNJson::CreateObjectValue(FString FieldName, UHNJson*& ObjectValue)
 
         if (Resp && JsonParsedPtr && *JsonParsedPtr)
         {
-            ObjectValue = NewObject<UHNJson>(this);
+            ObjectValue = NewObject<UJsonData>(this);
             ObjectValue->JsonParsed = *JsonParsedPtr;
             return true;
         }
@@ -556,7 +556,7 @@ bool UHNJson::CreateObjectValue(FString FieldName, UHNJson*& ObjectValue)
     else return false;
 }
 
-bool UHNJson::RemoveField(FString FieldName)
+bool UJsonData::RemoveField(FString FieldName)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -566,7 +566,7 @@ bool UHNJson::RemoveField(FString FieldName)
     else return false;
 }
 
-bool UHNJson::SetValueAsStringArray(FString FieldName, TArray<FString> StringArray)
+bool UJsonData::SetValueAsStringArray(FString FieldName, TArray<FString> StringArray)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -583,7 +583,7 @@ bool UHNJson::SetValueAsStringArray(FString FieldName, TArray<FString> StringArr
     else return false;
 }
 
-bool UHNJson::GetValueAsStringArray(FString FieldName, TArray<FString>& StringArray)
+bool UJsonData::GetValueAsStringArray(FString FieldName, TArray<FString>& StringArray)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -607,7 +607,7 @@ bool UHNJson::GetValueAsStringArray(FString FieldName, TArray<FString>& StringAr
 }
 
 
-bool UHNJson::GetValueAsVectorArray(FString FieldName, TArray<FVector>& VectorArray)
+bool UJsonData::GetValueAsVectorArray(FString FieldName, TArray<FVector>& VectorArray)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -635,13 +635,13 @@ bool UHNJson::GetValueAsVectorArray(FString FieldName, TArray<FVector>& VectorAr
     return false;
 }
 
-bool UHNJson::SetValueAsVectorArray(FString FieldName, TArray<FVector> VectorArray)
+bool UJsonData::SetValueAsVectorArray(FString FieldName, TArray<FVector> VectorArray)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
-        UHNJson* JLib = NewObject<UHNJson>(this);
+        UJsonData* JLib = NewObject<UJsonData>(this);
         JLib->Vector = VectorArray;
-        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UHNJson, Vector));
+        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UJsonData, Vector));
         SetValueAsWildcard(FieldName, Prop, &JLib->Vector);
         JLib = NULL;
         return true;
@@ -649,13 +649,13 @@ bool UHNJson::SetValueAsVectorArray(FString FieldName, TArray<FVector> VectorArr
     else return false;
 }
 
-bool UHNJson::SetValueAsRotatorArray(FString FieldName, TArray<FRotator> RotatorArray)
+bool UJsonData::SetValueAsRotatorArray(FString FieldName, TArray<FRotator> RotatorArray)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
-        UHNJson* JLib = NewObject<UHNJson>(this);
+        UJsonData* JLib = NewObject<UJsonData>(this);
         JLib->Rotator = RotatorArray;
-        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UHNJson, Rotator));
+        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UJsonData, Rotator));
         SetValueAsWildcard(FieldName, Prop, &JLib->Rotator);
         JLib = NULL;
         return true;
@@ -663,13 +663,13 @@ bool UHNJson::SetValueAsRotatorArray(FString FieldName, TArray<FRotator> Rotator
     else return false;
 }
 
-bool UHNJson::GetValueAsRotatorArray(FString FieldName, TArray<FRotator>& RotatorArray)
+bool UJsonData::GetValueAsRotatorArray(FString FieldName, TArray<FRotator>& RotatorArray)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
-        UHNJson* JLib = NewObject<UHNJson>(this);
+        UJsonData* JLib = NewObject<UJsonData>(this);
         JLib->Rotator = RotatorArray;
-        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UHNJson, Rotator));
+        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UJsonData, Rotator));
         GetValueAsWildcard(FieldName, Prop, &JLib->Rotator);
         JLib = NULL;
         return true;
@@ -678,13 +678,13 @@ bool UHNJson::GetValueAsRotatorArray(FString FieldName, TArray<FRotator>& Rotato
 }
 
 
-bool UHNJson::SetValueAsTransformArray(FString FieldName, TArray<FTransform> TransformArray)
+bool UJsonData::SetValueAsTransformArray(FString FieldName, TArray<FTransform> TransformArray)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
-        UHNJson* JLib = NewObject<UHNJson>(this);
+        UJsonData* JLib = NewObject<UJsonData>(this);
         JLib->Transform = TransformArray;
-        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UHNJson, Transform));
+        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UJsonData, Transform));
         SetValueAsWildcard(FieldName, Prop, &JLib->Transform);
         JLib = NULL;
         return true;
@@ -692,13 +692,13 @@ bool UHNJson::SetValueAsTransformArray(FString FieldName, TArray<FTransform> Tra
     else return false;
 }
 
-bool UHNJson::GetValueAsTransformArray(FString FieldName, TArray<FTransform>& TransformArray)
+bool UJsonData::GetValueAsTransformArray(FString FieldName, TArray<FTransform>& TransformArray)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
-        UHNJson* JLib = NewObject<UHNJson>(this);
+        UJsonData* JLib = NewObject<UJsonData>(this);
         JLib->Transform = TransformArray;
-        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UHNJson, Transform));
+        FProperty* Prop = JLib->GetClass()->FindPropertyByName(GET_MEMBER_NAME_CHECKED(UJsonData, Transform));
         GetValueAsWildcard(FieldName, Prop, &JLib->Transform);
         JLib = NULL;
         return true;
@@ -706,7 +706,7 @@ bool UHNJson::GetValueAsTransformArray(FString FieldName, TArray<FTransform>& Tr
     else return false;
 }
 
-bool UHNJson::SetValueAsFloatArray(FString FieldName, TArray<float> ArrayValue)
+bool UJsonData::SetValueAsFloatArray(FString FieldName, TArray<float> ArrayValue)
 {
     if (this && JsonParsed.IsValid())
     {
@@ -722,7 +722,7 @@ bool UHNJson::SetValueAsFloatArray(FString FieldName, TArray<float> ArrayValue)
     else return false;
 }
 
-bool UHNJson::GetValueAsFloatArray(FString FieldName, TArray<float>& ArrayValue)
+bool UJsonData::GetValueAsFloatArray(FString FieldName, TArray<float>& ArrayValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -746,7 +746,7 @@ bool UHNJson::GetValueAsFloatArray(FString FieldName, TArray<float>& ArrayValue)
 }
 
 
-bool UHNJson::SetValueAsIntegerArray(FString FieldName, TArray<int32> ArrayValue)
+bool UJsonData::SetValueAsIntegerArray(FString FieldName, TArray<int32> ArrayValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -763,7 +763,7 @@ bool UHNJson::SetValueAsIntegerArray(FString FieldName, TArray<int32> ArrayValue
     else return false;
 }
 
-bool UHNJson::GetValueAsIntegerArray(FString FieldName, TArray<int32>& ArrayValue)
+bool UJsonData::GetValueAsIntegerArray(FString FieldName, TArray<int32>& ArrayValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -786,7 +786,7 @@ bool UHNJson::GetValueAsIntegerArray(FString FieldName, TArray<int32>& ArrayValu
 }
 
 
-bool UHNJson::SetValueAsInteger64Array(FString FieldName, TArray<int64> ArrayValue)
+bool UJsonData::SetValueAsInteger64Array(FString FieldName, TArray<int64> ArrayValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -803,7 +803,7 @@ bool UHNJson::SetValueAsInteger64Array(FString FieldName, TArray<int64> ArrayVal
     else return false;
 }
 
-bool UHNJson::GetValueAsInteger64Array(FString FieldName, TArray<int64>& ArrayValue)
+bool UJsonData::GetValueAsInteger64Array(FString FieldName, TArray<int64>& ArrayValue)
 {
     if (IsValid(this) && JsonParsed.IsValid())
     {
@@ -825,7 +825,7 @@ bool UHNJson::GetValueAsInteger64Array(FString FieldName, TArray<int64>& ArrayVa
     return false;
 }
 
-bool UHNJson::GetFieldNames(TArray<FString>& FieldNames)
+bool UJsonData::GetFieldNames(TArray<FString>& FieldNames)
 {
     if (IsValid(this) && JsonParsed)
     {
@@ -835,7 +835,7 @@ bool UHNJson::GetFieldNames(TArray<FString>& FieldNames)
     return false;
 }
 
-int32 UHNJson::GetObjectsNum()
+int32 UJsonData::GetObjectsNum()
 {
     if (IsValid(this) && JsonParsed)
     {

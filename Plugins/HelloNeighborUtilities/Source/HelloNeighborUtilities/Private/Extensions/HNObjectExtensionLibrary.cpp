@@ -5,13 +5,13 @@
 namespace
 {
 	template <typename Pred>
-	TArray<UHNObjectExtension*> Collect(const UObject* Owner, Pred&& Predicate, bool bFirstOnly = false)
+	TArray<UObjectExtension*> Collect(const UObject* Owner, Pred&& Predicate, bool bFirstOnly = false)
 	{
-		TArray<UHNObjectExtension*> All;
-		UHNObjectExtension::GetExtensions(Owner, All);
+		TArray<UObjectExtension*> All;
+		UObjectExtension::GetExtensions(Owner, All);
 
-		TArray<UHNObjectExtension*> Result;
-		for (UHNObjectExtension* Extension : All)
+		TArray<UObjectExtension*> Result;
+		for (UObjectExtension* Extension : All)
 		{
 			if (Predicate(Extension))
 			{
@@ -25,28 +25,28 @@ namespace
 		return Result;
 	}
 
-	UHNObjectExtension* First(const TArray<UHNObjectExtension*>& Array)
+	UObjectExtension* First(const TArray<UObjectExtension*>& Array)
 	{
 		return Array.Num() > 0 ? Array[0] : nullptr;
 	}
 
-	auto ByClass(const TSubclassOf<UHNObjectExtension>& Class)
+	auto ByClass(const TSubclassOf<UObjectExtension>& Class)
 	{
-		return [Class](const UHNObjectExtension* E) { return !Class || E->IsA(Class); };
+		return [Class](const UObjectExtension* E) { return !Class || E->IsA(Class); };
 	}
 
 	auto ByInterface(const TSubclassOf<UInterface>& Interface)
 	{
-		return [Interface](const UHNObjectExtension* E) { return Interface && E->GetClass()->ImplementsInterface(Interface); };
+		return [Interface](const UObjectExtension* E) { return Interface && E->GetClass()->ImplementsInterface(Interface); };
 	}
 }
 
-UHNObjectExtension* UHNObjectExtensionLibrary::AddObjectExtensionByClass(UObject* Owner, TSubclassOf<UHNObjectExtension> ExtensionClass, bool bUnique, const TArray<FName>& Tags)
+UObjectExtension* UHNObjectExtensionLibrary::AddObjectExtensionByClass(UObject* Owner, TSubclassOf<UObjectExtension> ExtensionClass, bool bUnique, const TArray<FName>& Tags)
 {
-	return UHNObjectExtension::AddExtension(Owner, ExtensionClass, Tags, bUnique);
+	return UObjectExtension::AddExtension(Owner, ExtensionClass, Tags, bUnique);
 }
 
-void UHNObjectExtensionLibrary::RemoveObjectExtension(UHNObjectExtension* Extension)
+void UHNObjectExtensionLibrary::RemoveObjectExtension(UObjectExtension* Extension)
 {
 	if (IsValid(Extension))
 	{
@@ -54,10 +54,10 @@ void UHNObjectExtensionLibrary::RemoveObjectExtension(UHNObjectExtension* Extens
 	}
 }
 
-int32 UHNObjectExtensionLibrary::RemoveObjectExtensionsByClass(UObject* Owner, TSubclassOf<UHNObjectExtension> ExtensionClass)
+int32 UHNObjectExtensionLibrary::RemoveObjectExtensionsByClass(UObject* Owner, TSubclassOf<UObjectExtension> ExtensionClass)
 {
-	const TArray<UHNObjectExtension*> Found = Collect(Owner, ByClass(ExtensionClass));
-	for (UHNObjectExtension* Extension : Found)
+	const TArray<UObjectExtension*> Found = Collect(Owner, ByClass(ExtensionClass));
+	for (UObjectExtension* Extension : Found)
 	{
 		Extension->RemoveExtension();
 	}
@@ -66,37 +66,37 @@ int32 UHNObjectExtensionLibrary::RemoveObjectExtensionsByClass(UObject* Owner, T
 
 int32 UHNObjectExtensionLibrary::RemoveObjectExtensionsByTag(UObject* Owner, FName Tag)
 {
-	const TArray<UHNObjectExtension*> Found = Collect(Owner, [Tag](const UHNObjectExtension* E) { return E->HasExtensionTag(Tag); });
-	for (UHNObjectExtension* Extension : Found)
+	const TArray<UObjectExtension*> Found = Collect(Owner, [Tag](const UObjectExtension* E) { return E->HasExtensionTag(Tag); });
+	for (UObjectExtension* Extension : Found)
 	{
 		Extension->RemoveExtension();
 	}
 	return Found.Num();
 }
 
-UHNObjectExtension* UHNObjectExtensionLibrary::GetExtensionByClass(const UObject* Owner, TSubclassOf<UHNObjectExtension> ExtensionClass)
+UObjectExtension* UHNObjectExtensionLibrary::GetExtensionByClass(const UObject* Owner, TSubclassOf<UObjectExtension> ExtensionClass)
 {
 	return First(Collect(Owner, ByClass(ExtensionClass), true));
 }
 
-TArray<UHNObjectExtension*> UHNObjectExtensionLibrary::GetExtensionsByClass(const UObject* Owner, TSubclassOf<UHNObjectExtension> ExtensionClass)
+TArray<UObjectExtension*> UHNObjectExtensionLibrary::GetExtensionsByClass(const UObject* Owner, TSubclassOf<UObjectExtension> ExtensionClass)
 {
 	return Collect(Owner, ByClass(ExtensionClass));
 }
 
-bool UHNObjectExtensionLibrary::HasExtensionOfClass(const UObject* Owner, TSubclassOf<UHNObjectExtension> ExtensionClass)
+bool UHNObjectExtensionLibrary::HasExtensionOfClass(const UObject* Owner, TSubclassOf<UObjectExtension> ExtensionClass)
 {
 	return GetExtensionByClass(Owner, ExtensionClass) != nullptr;
 }
 
-UHNObjectExtension* UHNObjectExtensionLibrary::GetExtensionByTag(const UObject* Owner, FName Tag)
+UObjectExtension* UHNObjectExtensionLibrary::GetExtensionByTag(const UObject* Owner, FName Tag)
 {
-	return First(Collect(Owner, [Tag](const UHNObjectExtension* E) { return E->HasExtensionTag(Tag); }, true));
+	return First(Collect(Owner, [Tag](const UObjectExtension* E) { return E->HasExtensionTag(Tag); }, true));
 }
 
-TArray<UHNObjectExtension*> UHNObjectExtensionLibrary::GetExtensionsByTag(const UObject* Owner, FName Tag)
+TArray<UObjectExtension*> UHNObjectExtensionLibrary::GetExtensionsByTag(const UObject* Owner, FName Tag)
 {
-	return Collect(Owner, [Tag](const UHNObjectExtension* E) { return E->HasExtensionTag(Tag); });
+	return Collect(Owner, [Tag](const UObjectExtension* E) { return E->HasExtensionTag(Tag); });
 }
 
 bool UHNObjectExtensionLibrary::HasExtensionWithTag(const UObject* Owner, FName Tag)
@@ -104,12 +104,12 @@ bool UHNObjectExtensionLibrary::HasExtensionWithTag(const UObject* Owner, FName 
 	return GetExtensionByTag(Owner, Tag) != nullptr;
 }
 
-UHNObjectExtension* UHNObjectExtensionLibrary::GetExtensionByInterface(const UObject* Owner, TSubclassOf<UInterface> InterfaceClass)
+UObjectExtension* UHNObjectExtensionLibrary::GetExtensionByInterface(const UObject* Owner, TSubclassOf<UInterface> InterfaceClass)
 {
 	return First(Collect(Owner, ByInterface(InterfaceClass), true));
 }
 
-TArray<UHNObjectExtension*> UHNObjectExtensionLibrary::GetExtensionsByInterface(const UObject* Owner, TSubclassOf<UInterface> InterfaceClass)
+TArray<UObjectExtension*> UHNObjectExtensionLibrary::GetExtensionsByInterface(const UObject* Owner, TSubclassOf<UInterface> InterfaceClass)
 {
 	return Collect(Owner, ByInterface(InterfaceClass));
 }
@@ -119,10 +119,10 @@ bool UHNObjectExtensionLibrary::HasExtensionWithInterface(const UObject* Owner, 
 	return GetExtensionByInterface(Owner, InterfaceClass) != nullptr;
 }
 
-TArray<UHNObjectExtension*> UHNObjectExtensionLibrary::GetAllExtensions(const UObject* Owner)
+TArray<UObjectExtension*> UHNObjectExtensionLibrary::GetAllExtensions(const UObject* Owner)
 {
-	TArray<UHNObjectExtension*> All;
-	UHNObjectExtension::GetExtensions(Owner, All);
+	TArray<UObjectExtension*> All;
+	UObjectExtension::GetExtensions(Owner, All);
 	return All;
 }
 

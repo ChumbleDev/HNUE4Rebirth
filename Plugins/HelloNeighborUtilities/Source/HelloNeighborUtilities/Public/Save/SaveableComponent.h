@@ -2,25 +2,25 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "Save/HNSaveTypes.h"
-#include "HNSaveableComponent.generated.h"
+#include "Save/SaveTypes.h"
+#include "SaveableComponent.generated.h"
 
-class UHNJson;
+class UJsonData;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FHNSaveableSimpleEvent);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FHNSaveableJsonEvent, UHNJson*, JsonObject);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSaveableSimpleEvent);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSaveableJsonEvent, UJsonData*, JsonObject);
 
 /**
  * Drop this on any Actor to make it saveable without changing its parent class.
  * Bind the events in the Blueprint event graph to write/read your variables.
  */
-UCLASS(ClassGroup = "Hello Neighbor", meta = (BlueprintSpawnableComponent, DisplayName = "HN Saveable Component"))
-class HELLONEIGHBORUTILITIES_API UHNSaveableComponent : public UActorComponent
+UCLASS(ClassGroup = "Hello Neighbor", meta = (BlueprintSpawnableComponent, DisplayName = "Saveable Component"))
+class HELLONEIGHBORUTILITIES_API USaveableComponent : public UActorComponent
 {
 	GENERATED_BODY()
 
 public:
-	UHNSaveableComponent();
+	USaveableComponent();
 
 	/** Untick to temporarily exclude the owner from saves. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hello Neighbor|Save")
@@ -31,19 +31,19 @@ public:
 	bool bSaveTransform = true;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hello Neighbor|Save")
-	EHNSaveLifecycle Lifecycle = EHNSaveLifecycle::Dynamic;
+	ESaveLifecycle Lifecycle = ESaveLifecycle::Dynamic;
 
 	UPROPERTY(BlueprintAssignable, Category = "Hello Neighbor|Save")
-	FHNSaveableSimpleEvent OnPreSave;
+	FSaveableSimpleEvent OnPreSave;
 
 	UPROPERTY(BlueprintAssignable, Category = "Hello Neighbor|Save")
-	FHNSaveableJsonEvent OnSave;
+	FSaveableJsonEvent OnSave;
 
 	UPROPERTY(BlueprintAssignable, Category = "Hello Neighbor|Save")
-	FHNSaveableJsonEvent OnLoad;
+	FSaveableJsonEvent OnLoad;
 
 	UPROPERTY(BlueprintAssignable, Category = "Hello Neighbor|Save")
-	FHNSaveableSimpleEvent OnPostLoad;
+	FSaveableSimpleEvent OnPostLoad;
 
 	/** True once a save was applied to the owner this session. */
 	UPROPERTY(BlueprintReadOnly, Category = "Hello Neighbor|Save")

@@ -4,14 +4,14 @@
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/EngineTypes.h"
 #include "UObject/Object.h"
-#include "HNObjectExtension.generated.h"
+#include "ObjectExtension.generated.h"
 
 class AActor;
-class UHNObjectExtension;
+class UObjectExtension;
 
 /** The tick groups an extension can tick in. */
 UENUM(BlueprintType)
-enum class EHNExtensionTickGroup : uint8
+enum class EExtensionTickGroup : uint8
 {
 	PrePhysics UMETA(DisplayName = "Pre Physics"),
 	DuringPhysics UMETA(DisplayName = "During Physics"),
@@ -20,13 +20,13 @@ enum class EHNExtensionTickGroup : uint8
 };
 
 /** Engine tick function that forwards to one tick group of an extension. */
-struct FHNExtensionTickFunction : public FTickFunction
+struct FObjectExtensionTickFunction : public FTickFunction
 {
-	UHNObjectExtension* Target = nullptr;
-	EHNExtensionTickGroup Group = EHNExtensionTickGroup::PrePhysics;
+	UObjectExtension* Target = nullptr;
+	EExtensionTickGroup Group = EExtensionTickGroup::PrePhysics;
 
 	virtual void ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent) override;
-	virtual FString DiagnosticMessage() override { return TEXT("HNObjectExtension tick"); }
+	virtual FString DiagnosticMessage() override { return TEXT("ObjectExtension tick"); }
 };
 
 /**
@@ -34,20 +34,20 @@ struct FHNExtensionTickFunction : public FTickFunction
  * GameInstance, widgets, plain UObjects...). It follows its owner's lifetime and gives the owner extra,
  * reusable logic with more events than actors/components have (Post Begin Play, four tick groups, ...).
  *
- * Make one by creating a Blueprint class with parent "HN Object Extension", then add it to any object with the
- * "Add Object Extension by Class" node (or with an "HN Extensions" component, or from C++).
+ * Make one by creating a Blueprint class with parent "Object Extension", then add it to any object with the
+ * "Add Object Extension by Class" node (or with an "Extension Host" component, or from C++).
  *
  * Lifetime:  Add -> Event Begin Play -> (next frame) Event Post Begin Play -> ticks -> Event End Play.
  * End Play runs when the owner's play ends (actors), when the world is torn down, when the owner object is
  * destroyed, or when the extension is removed.
  */
-UCLASS(Blueprintable, BlueprintType, EditInlineNew, DefaultToInstanced, DisplayName = "HN Object Extension")
-class HELLONEIGHBORUTILITIES_API UHNObjectExtension : public UObject
+UCLASS(Blueprintable, BlueprintType, EditInlineNew, DefaultToInstanced, DisplayName = "Object Extension")
+class HELLONEIGHBORUTILITIES_API UObjectExtension : public UObject
 {
 	GENERATED_BODY()
 
 public:
-	UHNObjectExtension();
+	UObjectExtension();
 
 	// ---- Configuration (set in the Blueprint's Class Defaults) -----------------------------------------------
 
@@ -170,10 +170,10 @@ public:
 
 	/** Turn one tick group on/off at runtime (e.g. only tick while something is happening). */
 	UFUNCTION(BlueprintCallable, Category = "Extension|Tick")
-	void SetTickGroupEnabled(EHNExtensionTickGroup Group, bool bEnabled);
+	void SetTickGroupEnabled(EExtensionTickGroup Group, bool bEnabled);
 
 	UFUNCTION(BlueprintPure, Category = "Extension|Tick")
-	bool IsTickGroupEnabled(EHNExtensionTickGroup Group) const;
+	bool IsTickGroupEnabled(EExtensionTickGroup Group) const;
 
 	/** Ends and removes this extension from its owner. */
 	UFUNCTION(BlueprintCallable, Category = "Extension")
@@ -187,20 +187,20 @@ public:
 	// ---- Native management (used by the library; also available to C++) --------------------------------
 
 	/** Creates an extension of ExtensionClass on Owner. bUnique returns the existing one of that class instead. */
-	static UHNObjectExtension* AddExtension(UObject* Owner, TSubclassOf<UHNObjectExtension> ExtensionClass, const TArray<FName>& Tags = TArray<FName>(), bool bUnique = false);
+	static UObjectExtension* AddExtension(UObject* Owner, TSubclassOf<UObjectExtension> ExtensionClass, const TArray<FName>& Tags = TArray<FName>(), bool bUnique = false);
 
 	/** Adopts an extension object that already exists (e.g. an instanced one from the details panel). */
-	static bool AttachExisting(UObject* Owner, UHNObjectExtension* Extension);
+	static bool AttachExisting(UObject* Owner, UObjectExtension* Extension);
 
 	/** All live extensions of Owner (in the order they were added). */
-	static void GetExtensions(const UObject* Owner, TArray<UHNObjectExtension*>& OutExtensions);
+	static void GetExtensions(const UObject* Owner, TArray<UObjectExtension*>& OutExtensions);
 
 	template <typename T>
 	static T* FindExtension(const UObject* Owner)
 	{
-		TArray<UHNObjectExtension*> All;
+		TArray<UObjectExtension*> All;
 		GetExtensions(Owner, All);
-		for (UHNObjectExtension* Extension : All)
+		for (UObjectExtension* Extension : All)
 		{
 			if (T* Match = Cast<T>(Extension))
 			{
@@ -213,7 +213,7 @@ public:
 	/** Ends the extension now (End Play + removal). Safe to call twice. */
 	void EndExtension(EEndPlayReason::Type Reason);
 
-	void DispatchTick(EHNExtensionTickGroup Group, float DeltaSeconds);
+	void DispatchTick(EExtensionTickGroup Group, float DeltaSeconds);
 
 private:
 	enum class EState : uint8 { Pending, Playing, Ended };
@@ -238,5 +238,5 @@ private:
 	bool bActive = false;
 	bool bTickRuntime[4] = { false, false, false, false };
 
-	FHNExtensionTickFunction TickFunctions[4];
+	FObjectExtensionTickFunction TickFunctions[4];
 };

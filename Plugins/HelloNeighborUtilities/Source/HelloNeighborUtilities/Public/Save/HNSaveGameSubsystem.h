@@ -2,17 +2,17 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
-#include "Save/HNSaveTypes.h"
+#include "Save/SaveTypes.h"
 #include "HNSaveGameSubsystem.generated.h"
 
-class UHNJson;
+class UJsonData;
 class FJsonObject;
 
 /**
  * Save files, slots and settings. Lives on whatever GameInstance the project uses
  * (no custom GameInstance required). Replaces USaveSystem + the save parts of the old GameInstance.
  *
- * Blueprint: "Get HN Save Game Subsystem" (or use UHNSaveLibrary).
+ * Blueprint: "Get Game Instance Subsystem" (class HN Save Game Subsystem), or use UHNSaveLibrary.
  */
 UCLASS(DisplayName = "HN Save Game Subsystem")
 class HELLONEIGHBORUTILITIES_API UHNSaveGameSubsystem : public UGameInstanceSubsystem
@@ -26,7 +26,7 @@ public:
 	// ---- Slot queries -------------------------------------------------------------------------------------
 
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	TArray<FHNSlotData> GetAllSaves(bool bIncludeAutoSave, bool bSort = true, bool bCheckExists = true) const;
+	TArray<FSaveSlotData> GetAllSaves(bool bIncludeAutoSave, bool bSort = true, bool bCheckExists = true) const;
 
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
 	int32 GetSaveCount() const;
@@ -36,21 +36,21 @@ public:
 
 	/** SaveName: "autosave1", "sf_4". */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	FHNSlotData GetInfoSaveFile(const FString& SaveName) const;
+	FSaveSlotData GetInfoSaveFile(const FString& SaveName) const;
 
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
 	bool DoesSaveExist(const FString& SaveName) const;
 
 	/** The save slot that is applied to levels as they start (empty = none). */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	FHNSlotData GetActiveSlot() const { return ActiveSlot; }
+	FSaveSlotData GetActiveSlot() const { return ActiveSlot; }
 
 	/**
 	 * The newest save (what Continue Latest Save would load). bFound is false when there are no saves;
 	 * the returned slot is then empty.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
-	FHNSlotData GetLatestSave(bool& bFound, bool bIncludeAutosaves = true) const;
+	FSaveSlotData GetLatestSave(bool& bFound, bool bIncludeAutosaves = true) const;
 
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
 	bool HasActiveSave() const { return ActiveSlot.IsValidSlot(); }
@@ -60,43 +60,50 @@ public:
 	 * refreshed from disk once. bFound is false (and the slot empty) when there is no such readable save.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
-	FHNSlotData GetSaveByName(const FString& SaveName, bool& bFound);
+	FSaveSlotData GetSaveByName(const FString& SaveName, bool& bFound);
 
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
 	bool HasAnySaves() const;
 
+	/**
+	 * The whole contents of a save as Json Data (Version, StartMap, Tags, DateTime, Maps...). SaveName blank = the
+	 * active, else newest save. bFound is false if it cannot be read.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
+	UJsonData* GetSaveData(const FString& SaveName, bool& bFound);
+
 	/** Every user save (sf_N / custom names), newest first. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	TArray<FHNSlotData> GetUserSaves() const;
+	TArray<FSaveSlotData> GetUserSaves() const;
 
 	/** Every autosave, newest first. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	TArray<FHNSlotData> GetAutosaves() const;
+	TArray<FSaveSlotData> GetAutosaves() const;
 
 	/** Saves made in a level. LevelName can be the full path ("/Game/Maps/Demolevel") or just "Demolevel". Newest first. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	TArray<FHNSlotData> GetSavesByLevel(const FString& LevelName, bool bIncludeAutosaves = true) const;
+	TArray<FSaveSlotData> GetSavesByLevel(const FString& LevelName, bool bIncludeAutosaves = true) const;
 
 	/** Saves that have at least one of the tags. Newest first. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	TArray<FHNSlotData> GetSavesWithAnyTag(const TArray<FName>& Tags, bool bIncludeAutosaves = true) const;
+	TArray<FSaveSlotData> GetSavesWithAnyTag(const TArray<FName>& Tags, bool bIncludeAutosaves = true) const;
 
 	/** Saves that have every one of the tags. Newest first. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	TArray<FHNSlotData> GetSavesWithAllTags(const TArray<FName>& Tags, bool bIncludeAutosaves = true) const;
+	TArray<FSaveSlotData> GetSavesWithAllTags(const TArray<FName>& Tags, bool bIncludeAutosaves = true) const;
 
 	/** The newest save carrying Tag. */
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
-	FHNSlotData GetLatestSaveWithTag(FName Tag, bool& bFound, bool bIncludeAutosaves = true) const;
+	FSaveSlotData GetLatestSaveWithTag(FName Tag, bool& bFound, bool bIncludeAutosaves = true) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
-	FHNSlotData GetLatestUserSave(bool& bFound) const;
+	FSaveSlotData GetLatestUserSave(bool& bFound) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
-	FHNSlotData GetLatestAutosave(bool& bFound) const;
+	FSaveSlotData GetLatestAutosave(bool& bFound) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
-	FHNSlotData GetOldestSave(bool& bFound, bool bIncludeAutosaves = true) const;
+	FSaveSlotData GetOldestSave(bool& bFound, bool bIncludeAutosaves = true) const;
 
 	/**
 	 * File name for a user save. Prefix blank = "sf_". Slot < 0 picks the next free number for that prefix.
@@ -107,11 +114,11 @@ public:
 
 	/** All saves that carry the given tag. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	TArray<FHNSlotData> GetSavesWithTag(FName Tag, bool bIncludeAutosaves = true) const;
+	TArray<FSaveSlotData> GetSavesWithTag(FName Tag, bool bIncludeAutosaves = true) const;
 
 	/** True if any of the save's tags is listed in Project Settings > Protected Save Tags. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	static bool IsSaveProtected(const FHNSlotData& Slot);
+	static bool IsSaveProtected(const FSaveSlotData& Slot);
 
 	// ---- Actions ------------------------------------------------------------------------------------------
 
@@ -180,11 +187,11 @@ public:
 
 	/** Free-form project data that is not tied to a save slot (options, unlocks...). Saved as gp.sav. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	UHNJson* GetGameParams() const { return GameParams; }
+	UJsonData* GetGameParams() const { return GameParams; }
 
 	/** Plugin-internal bookkeeping (slot list, current slot). Saved as os.sav. Safe to add your own fields. */
 	UFUNCTION(BlueprintPure, Category = "Hello Neighbor|Save")
-	UHNJson* GetOtherSettings() const { return OtherSettings; }
+	UJsonData* GetOtherSettings() const { return OtherSettings; }
 
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Save")
 	void SaveSettingsGame();
@@ -197,12 +204,12 @@ public:
 	// ---- Events -------------------------------------------------------------------------------------------
 
 	UPROPERTY(BlueprintAssignable, Category = "Hello Neighbor|Save")
-	FHNOnSaveGame OnSaveGame;
+	FSaveGameEvent OnSaveGame;
 
 	// ---- Native API used by UHNSaveWorldSubsystem (and available to C++ users) ----------------------------
 
 	/** Encrypts and writes a save file. Updates slot bookkeeping and makes it the active slot. */
-	bool WriteSave(EHNSaveType Type, const FString& FileName, const TSharedPtr<FJsonObject>& Json);
+	bool WriteSave(ESaveType Type, const FString& FileName, const TSharedPtr<FJsonObject>& Json);
 
 	/** Decrypts and parses a save file. */
 	bool ReadSave(const FString& SaveName, TSharedPtr<FJsonObject>& OutJson) const;
@@ -216,35 +223,35 @@ public:
 	static TArray<FString> FindSaveFileNames();
 	static bool DecryptSaveFile(const FString& SaveName, FString& OutJsonString);
 	static bool ReadSaveFile(const FString& SaveName, TSharedPtr<FJsonObject>& OutJson);
-	static FHNSlotData ReadSlotDataFromDisk(const FString& SaveName, bool& bOutReadable);
+	static FSaveSlotData ReadSlotDataFromDisk(const FString& SaveName, bool& bOutReadable);
 	/** Deletes save files on disk. gp.sav / os.sav are never touched. Unreadable files are only deleted when bIncludeProtected. */
 	static int32 ClearSavesOnDisk(bool bIncludeProtected, int32* OutKept = nullptr, int32* OutUnreadable = nullptr);
 
 private:
-	const FHNSlotData* FindSlot(const FString& NormalizedName) const;
+	const FSaveSlotData* FindSlot(const FString& NormalizedName) const;
 	void LoadSlotIndex();
-	bool ReadSettingsFile(const FString& FileName, UHNJson* Target) const;
-	void WriteSettingsFile(const FString& FileName, UHNJson* Source) const;
-	bool BuildSlotData(const FString& FileName, bool bAutosave, FHNSlotData& OutData) const;
-	static FHNSlotData SlotDataFromJson(const FJsonObject& Json, const FString& FileName, bool bAutosave);
+	bool ReadSettingsFile(const FString& FileName, UJsonData* Target) const;
+	void WriteSettingsFile(const FString& FileName, UJsonData* Source) const;
+	bool BuildSlotData(const FString& FileName, bool bAutosave, FSaveSlotData& OutData) const;
+	static FSaveSlotData SlotDataFromJson(const FJsonObject& Json, const FString& FileName, bool bAutosave);
 	static void FillAesKey(ANSICHAR (&OutKey)[33]);
 	void SaveSettingsInternal();
 
 	UPROPERTY()
-	UHNJson* GameParams = nullptr;
+	UJsonData* GameParams = nullptr;
 
 	UPROPERTY()
-	UHNJson* OtherSettings = nullptr;
+	UJsonData* OtherSettings = nullptr;
 
 	UPROPERTY()
-	FHNSlotData ActiveSlot;
+	FSaveSlotData ActiveSlot;
 
 	/** FileName -> data */
 	UPROPERTY()
-	TMap<FString, FHNSlotData> AutosavesData;
+	TMap<FString, FSaveSlotData> AutosavesData;
 
 	UPROPERTY()
-	TMap<FString, FHNSlotData> UsersavesData;
+	TMap<FString, FSaveSlotData> UsersavesData;
 
 	int32 CurrentAutosaveSlot = 0;
 

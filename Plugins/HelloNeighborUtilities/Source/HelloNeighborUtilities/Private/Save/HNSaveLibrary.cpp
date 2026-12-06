@@ -35,7 +35,7 @@ namespace
 	}
 }
 
-UHNSaveGameSubsystem* UHNSaveLibrary::GetHNSaveGameSubsystem(const UObject* WorldContextObject)
+static UHNSaveGameSubsystem* FindSaveGameSubsystem(const UObject* WorldContextObject)
 {
 	FString Why;
 	UGameInstance* GI = ResolveGameInstance(WorldContextObject, Why);
@@ -49,14 +49,14 @@ UHNSaveGameSubsystem* UHNSaveLibrary::GetHNSaveGameSubsystem(const UObject* Worl
 	if (!SaveSys)
 	{
 		UE_LOG(LogHNUtilities, Warning,
-		       TEXT("Save subsystem unavailable: GameInstance '%s' has no HN Save Game Subsystem yet. "
+		       TEXT("Save subsystem unavailable: GameInstance '%s' has no Save Game Subsystem yet. "
 			       "If this runs from the GameInstance's Blueprint 'Event Init', that is too early (4.27 creates subsystems AFTER Event Init); "
 			       "call it later, e.g. from GameMode/Level BeginPlay or a widget."), *GetNameSafe(GI));
 	}
 	return SaveSys;
 }
 
-UHNSaveWorldSubsystem* UHNSaveLibrary::GetHNSaveWorldSubsystem(const UObject* WorldContextObject)
+static UHNSaveWorldSubsystem* FindSaveWorldSubsystem(const UObject* WorldContextObject)
 {
 	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
 	if (!World)
@@ -74,104 +74,132 @@ UHNSaveWorldSubsystem* UHNSaveLibrary::GetHNSaveWorldSubsystem(const UObject* Wo
 	return WorldSys;
 }
 
-bool UHNSaveLibrary::HNSaveGame(const UObject* WorldContextObject, int32 Slot)
+bool UHNSaveLibrary::SaveGame(const UObject* WorldContextObject, int32 Slot)
 {
-	UHNSaveWorldSubsystem* WorldSys = GetHNSaveWorldSubsystem(WorldContextObject);
+	UHNSaveWorldSubsystem* WorldSys = FindSaveWorldSubsystem(WorldContextObject);
 	return WorldSys && WorldSys->SaveGame(Slot);
 }
 
-bool UHNSaveLibrary::HNSaveGameWithParams(const UObject* WorldContextObject, const FHNSaveParams& SaveParams)
+bool UHNSaveLibrary::SaveGameWithParams(const UObject* WorldContextObject, const FSaveGameParams& SaveParams)
 {
-	UHNSaveWorldSubsystem* WorldSys = GetHNSaveWorldSubsystem(WorldContextObject);
-	return WorldSys && WorldSys->SaveWithParams(EHNSaveType::User, SaveParams);
+	UHNSaveWorldSubsystem* WorldSys = FindSaveWorldSubsystem(WorldContextObject);
+	return WorldSys && WorldSys->SaveWithParams(ESaveType::User, SaveParams);
 }
 
-int32 UHNSaveLibrary::HNClearSaves(const UObject* WorldContextObject, bool bIncludeProtected)
+int32 UHNSaveLibrary::ClearSaves(const UObject* WorldContextObject, bool bIncludeProtected)
 {
-	UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
 	return SaveSys ? SaveSys->ClearSaves(bIncludeProtected) : 0;
 }
 
-bool UHNSaveLibrary::HNAutosave(const UObject* WorldContextObject, const FHNSaveParams& SaveParams)
+bool UHNSaveLibrary::Autosave(const UObject* WorldContextObject, const FSaveGameParams& SaveParams)
 {
-	UHNSaveWorldSubsystem* WorldSys = GetHNSaveWorldSubsystem(WorldContextObject);
+	UHNSaveWorldSubsystem* WorldSys = FindSaveWorldSubsystem(WorldContextObject);
 	return WorldSys && WorldSys->SaveLevel(SaveParams);
 }
 
-bool UHNSaveLibrary::HNLoadSave(const UObject* WorldContextObject, const FString& SaveName)
+bool UHNSaveLibrary::LoadSave(const UObject* WorldContextObject, const FString& SaveName)
 {
-	UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
 	return SaveSys && SaveSys->LoadSlotFile(SaveName);
 }
 
-bool UHNSaveLibrary::HNLoadActiveSave(const UObject* WorldContextObject)
+bool UHNSaveLibrary::LoadActiveSave(const UObject* WorldContextObject)
 {
-	UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
 	return SaveSys && SaveSys->LoadActiveSave();
 }
 
-bool UHNSaveLibrary::HNContinueLatestSave(const UObject* WorldContextObject)
+bool UHNSaveLibrary::ContinueLatestSave(const UObject* WorldContextObject)
 {
-	UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
 	return SaveSys && SaveSys->ContinueLatestSave();
 }
 
-FHNSlotData UHNSaveLibrary::HNGetLatestSave(const UObject* WorldContextObject, bool& bFound, bool bIncludeAutosaves)
+FSaveSlotData UHNSaveLibrary::GetLatestSave(const UObject* WorldContextObject, bool& bFound, bool bIncludeAutosaves)
 {
 	bFound = false;
-	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
-	return SaveSys ? SaveSys->GetLatestSave(bFound, bIncludeAutosaves) : FHNSlotData();
+	const UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetLatestSave(bFound, bIncludeAutosaves) : FSaveSlotData();
 }
 
-FHNSlotData UHNSaveLibrary::HNGetSaveByName(const UObject* WorldContextObject, const FString& SaveName, bool& bFound)
+FSaveSlotData UHNSaveLibrary::GetSaveByName(const UObject* WorldContextObject, const FString& SaveName, bool& bFound)
 {
 	bFound = false;
-	UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
-	return SaveSys ? SaveSys->GetSaveByName(SaveName, bFound) : FHNSlotData();
+	UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetSaveByName(SaveName, bFound) : FSaveSlotData();
 }
 
-TArray<FHNSlotData> UHNSaveLibrary::HNGetAllSaves(const UObject* WorldContextObject, bool bIncludeAutosaves)
+TArray<FSaveSlotData> UHNSaveLibrary::GetAllSaves(const UObject* WorldContextObject, bool bIncludeAutosaves)
 {
-	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
-	return SaveSys ? SaveSys->GetAllSaves(bIncludeAutosaves, true, true) : TArray<FHNSlotData>();
+	const UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetAllSaves(bIncludeAutosaves, true, true) : TArray<FSaveSlotData>();
 }
 
-TArray<FHNSlotData> UHNSaveLibrary::HNGetSavesWithTag(const UObject* WorldContextObject, FName Tag, bool bIncludeAutosaves)
+TArray<FSaveSlotData> UHNSaveLibrary::GetSavesWithTag(const UObject* WorldContextObject, FName Tag, bool bIncludeAutosaves)
 {
-	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
-	return SaveSys ? SaveSys->GetSavesWithTag(Tag, bIncludeAutosaves) : TArray<FHNSlotData>();
+	const UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetSavesWithTag(Tag, bIncludeAutosaves) : TArray<FSaveSlotData>();
 }
 
-FHNSlotData UHNSaveLibrary::HNGetLatestSaveWithTag(const UObject* WorldContextObject, FName Tag, bool& bFound, bool bIncludeAutosaves)
+FSaveSlotData UHNSaveLibrary::GetLatestSaveWithTag(const UObject* WorldContextObject, FName Tag, bool& bFound, bool bIncludeAutosaves)
 {
 	bFound = false;
-	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
-	return SaveSys ? SaveSys->GetLatestSaveWithTag(Tag, bFound, bIncludeAutosaves) : FHNSlotData();
+	const UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetLatestSaveWithTag(Tag, bFound, bIncludeAutosaves) : FSaveSlotData();
 }
 
-bool UHNSaveLibrary::HNHasAnySaves(const UObject* WorldContextObject)
+bool UHNSaveLibrary::HasAnySaves(const UObject* WorldContextObject)
 {
-	const UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	const UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
 	return SaveSys && SaveSys->HasAnySaves();
 }
 
-void UHNSaveLibrary::HNDeleteSave(const UObject* WorldContextObject, const FString& SaveName)
+void UHNSaveLibrary::DeleteSave(const UObject* WorldContextObject, const FString& SaveName)
 {
-	if (UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject))
+	if (UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject))
 	{
 		SaveSys->DeleteSave(SaveName);
 	}
 }
 
-bool UHNSaveLibrary::HNRenameSave(const UObject* WorldContextObject, const FString& SaveName, const FString& NewName)
+bool UHNSaveLibrary::RenameSave(const UObject* WorldContextObject, const FString& SaveName, const FString& NewName)
 {
-	UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject);
+	UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
 	return SaveSys && SaveSys->RenameSave(SaveName, NewName);
 }
 
-void UHNSaveLibrary::HNStartNewGame(const UObject* WorldContextObject)
+UJsonData* UHNSaveLibrary::GetSavedObjectData(const UObject* WorldContextObject, UObject* Object, bool& bFound, const FString& SaveName)
 {
-	if (UHNSaveGameSubsystem* SaveSys = GetHNSaveGameSubsystem(WorldContextObject))
+	bFound = false;
+	UHNSaveWorldSubsystem* WorldSys = FindSaveWorldSubsystem(WorldContextObject);
+	return WorldSys ? WorldSys->GetSavedObjectData(Object, SaveName, bFound) : nullptr;
+}
+
+UJsonData* UHNSaveLibrary::GetLoadedObjectData(const UObject* WorldContextObject, UObject* Object, bool& bFound)
+{
+	bFound = false;
+	UHNSaveWorldSubsystem* WorldSys = FindSaveWorldSubsystem(WorldContextObject);
+	return WorldSys ? WorldSys->GetLoadedObjectData(Object, bFound) : nullptr;
+}
+
+UJsonData* UHNSaveLibrary::CaptureObjectData(const UObject* WorldContextObject, UObject* Object, bool& bFound)
+{
+	bFound = false;
+	UHNSaveWorldSubsystem* WorldSys = FindSaveWorldSubsystem(WorldContextObject);
+	return WorldSys ? WorldSys->CaptureObjectData(Object, bFound) : nullptr;
+}
+
+UJsonData* UHNSaveLibrary::GetSaveData(const UObject* WorldContextObject, bool& bFound, const FString& SaveName)
+{
+	bFound = false;
+	UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject);
+	return SaveSys ? SaveSys->GetSaveData(SaveName, bFound) : nullptr;
+}
+
+void UHNSaveLibrary::StartNewGame(const UObject* WorldContextObject)
+{
+	if (UHNSaveGameSubsystem* SaveSys = FindSaveGameSubsystem(WorldContextObject))
 	{
 		SaveSys->ClearActiveSave();
 	}

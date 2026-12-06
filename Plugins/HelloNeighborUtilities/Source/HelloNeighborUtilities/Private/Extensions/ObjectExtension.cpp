@@ -1,7 +1,7 @@
-#include "Extensions/HNObjectExtension.h"
+#include "Extensions/ObjectExtension.h"
 
 #include "Core/HNLog.h"
-#include "HNExtensionRegistry.h"
+#include "ObjectExtensionRegistry.h"
 
 #include "Components/ActorComponent.h"
 #include "Containers/Ticker.h"
@@ -31,7 +31,7 @@ namespace
 	}
 }
 
-void FHNExtensionTickFunction::ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent)
+void FObjectExtensionTickFunction::ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent)
 {
 	if (IsValid(Target) && TickType != LEVELTICK_ViewportsOnly)
 	{
@@ -39,11 +39,11 @@ void FHNExtensionTickFunction::ExecuteTick(float DeltaTime, ELevelTick TickType,
 	}
 }
 
-UHNObjectExtension::UHNObjectExtension()
+UObjectExtension::UObjectExtension()
 {
 }
 
-UWorld* UHNObjectExtension::GetWorld() const
+UWorld* UObjectExtension::GetWorld() const
 {
 	if (HasAnyFlags(RF_ClassDefaultObject))
 	{
@@ -53,12 +53,12 @@ UWorld* UHNObjectExtension::GetWorld() const
 	return Object ? Object->GetWorld() : nullptr;
 }
 
-AActor* UHNObjectExtension::GetExtensionOwnerActor() const
+AActor* UObjectExtension::GetExtensionOwnerActor() const
 {
 	return ActorOf(Owner.Get());
 }
 
-void UHNObjectExtension::BeginDestroy()
+void UObjectExtension::BeginDestroy()
 {
 	UnregisterTicks();
 	Super::BeginDestroy();
@@ -68,7 +68,7 @@ void UHNObjectExtension::BeginDestroy()
 // Management
 // -------------------------------------------------------------------------------------------------------------
 
-UHNObjectExtension* UHNObjectExtension::AddExtension(UObject* InOwner, TSubclassOf<UHNObjectExtension> ExtensionClass, const TArray<FName>& Tags, bool bUnique)
+UObjectExtension* UObjectExtension::AddExtension(UObject* InOwner, TSubclassOf<UObjectExtension> ExtensionClass, const TArray<FName>& Tags, bool bUnique)
 {
 	if (!IsValid(InOwner))
 	{
@@ -83,9 +83,9 @@ UHNObjectExtension* UHNObjectExtension::AddExtension(UObject* InOwner, TSubclass
 
 	if (bUnique)
 	{
-		TArray<UHNObjectExtension*> Existing;
+		TArray<UObjectExtension*> Existing;
 		GetExtensions(InOwner, Existing);
-		for (UHNObjectExtension* Extension : Existing)
+		for (UObjectExtension* Extension : Existing)
 		{
 			if (Extension->IsA(ExtensionClass))
 			{
@@ -94,7 +94,7 @@ UHNObjectExtension* UHNObjectExtension::AddExtension(UObject* InOwner, TSubclass
 		}
 	}
 
-	UHNObjectExtension* Extension = NewObject<UHNObjectExtension>(InOwner, ExtensionClass, NAME_None, RF_Transient);
+	UObjectExtension* Extension = NewObject<UObjectExtension>(InOwner, ExtensionClass, NAME_None, RF_Transient);
 	for (const FName& Tag : Tags)
 	{
 		Extension->AddExtensionTag(Tag);
@@ -104,7 +104,7 @@ UHNObjectExtension* UHNObjectExtension::AddExtension(UObject* InOwner, TSubclass
 	return Extension;
 }
 
-bool UHNObjectExtension::AttachExisting(UObject* InOwner, UHNObjectExtension* Extension)
+bool UObjectExtension::AttachExisting(UObject* InOwner, UObjectExtension* Extension)
 {
 	if (!IsValid(InOwner) || !IsValid(Extension) || Extension->State != EState::Pending || Extension->Owner.IsValid())
 	{
@@ -115,24 +115,24 @@ bool UHNObjectExtension::AttachExisting(UObject* InOwner, UHNObjectExtension* Ex
 	return true;
 }
 
-void UHNObjectExtension::GetExtensions(const UObject* InOwner, TArray<UHNObjectExtension*>& OutExtensions)
+void UObjectExtension::GetExtensions(const UObject* InOwner, TArray<UObjectExtension*>& OutExtensions)
 {
-	UHNExtensionRegistry::Get()->GetFor(InOwner, OutExtensions);
+	UObjectExtensionRegistry::Get()->GetFor(InOwner, OutExtensions);
 }
 
-void UHNObjectExtension::Bind(UObject* InOwner)
+void UObjectExtension::Bind(UObject* InOwner)
 {
 	Owner = InOwner;
-	UHNExtensionRegistry::Get()->Add(InOwner, this);
+	UObjectExtensionRegistry::Get()->Add(InOwner, this);
 
 	if (AActor* Actor = ActorOf(InOwner))
 	{
 		BoundActor = Actor;
-		Actor->OnEndPlay.AddUniqueDynamic(this, &UHNObjectExtension::HandleOwnerEndPlay);
+		Actor->OnEndPlay.AddUniqueDynamic(this, &UObjectExtension::HandleOwnerEndPlay);
 	}
 }
 
-void UHNObjectExtension::HandleOwnerEndPlay(AActor* Actor, EEndPlayReason::Type Reason)
+void UObjectExtension::HandleOwnerEndPlay(AActor* Actor, EEndPlayReason::Type Reason)
 {
 	if (Actor == BoundActor.Get())
 	{
@@ -144,7 +144,7 @@ void UHNObjectExtension::HandleOwnerEndPlay(AActor* Actor, EEndPlayReason::Type 
 // Start / end
 // -------------------------------------------------------------------------------------------------------------
 
-bool UHNObjectExtension::IsOwnerReady() const
+bool UObjectExtension::IsOwnerReady() const
 {
 	UObject* Object = Owner.Get();
 	if (!Object)
@@ -158,7 +158,7 @@ bool UHNObjectExtension::IsOwnerReady() const
 	return true; // GameInstance, widgets, plain objects: ready immediately
 }
 
-bool UHNObjectExtension::TryStartNow()
+bool UObjectExtension::TryStartNow()
 {
 	if (State != EState::Pending)
 	{
@@ -178,7 +178,7 @@ bool UHNObjectExtension::TryStartNow()
 		// Editor preview / construction: extensions only run in game.
 		State = EState::Ended;
 		UnregisterTicks();
-		UHNExtensionRegistry::Get()->Remove(this);
+		UObjectExtensionRegistry::Get()->Remove(this);
 		return true;
 	}
 
@@ -191,7 +191,7 @@ bool UHNObjectExtension::TryStartNow()
 	return true;
 }
 
-void UHNObjectExtension::BeginStart()
+void UObjectExtension::BeginStart()
 {
 	if (TryStartNow())
 	{
@@ -199,15 +199,15 @@ void UHNObjectExtension::BeginStart()
 	}
 
 	// The owner has not begun play yet (e.g. added from a construction script): retry every frame.
-	TWeakObjectPtr<UHNObjectExtension> Weak(this);
+	TWeakObjectPtr<UObjectExtension> Weak(this);
 	FTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak](float) -> bool
 	{
-		UHNObjectExtension* Extension = Weak.Get();
+		UObjectExtension* Extension = Weak.Get();
 		return Extension && Extension->State == EState::Pending && !Extension->TryStartNow();
 	}));
 }
 
-void UHNObjectExtension::StartPlay()
+void UObjectExtension::StartPlay()
 {
 	State = EState::Playing;
 	for (int32 i = 0; i < 4; ++i)
@@ -228,10 +228,10 @@ void UHNObjectExtension::StartPlay()
 		SetActiveInternal(true);
 	}
 
-	TWeakObjectPtr<UHNObjectExtension> Weak(this);
+	TWeakObjectPtr<UObjectExtension> Weak(this);
 	FTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak](float) -> bool
 	{
-		UHNObjectExtension* Extension = Weak.Get();
+		UObjectExtension* Extension = Weak.Get();
 		if (Extension && Extension->State == EState::Playing)
 		{
 			Extension->PostBeginPlay();
@@ -240,7 +240,7 @@ void UHNObjectExtension::StartPlay()
 	}));
 }
 
-void UHNObjectExtension::EndExtension(EEndPlayReason::Type Reason)
+void UObjectExtension::EndExtension(EEndPlayReason::Type Reason)
 {
 	if (State == EState::Ended)
 	{
@@ -253,7 +253,7 @@ void UHNObjectExtension::EndExtension(EEndPlayReason::Type Reason)
 	UnregisterTicks();
 	if (AActor* Actor = BoundActor.Get())
 	{
-		Actor->OnEndPlay.RemoveDynamic(this, &UHNObjectExtension::HandleOwnerEndPlay);
+		Actor->OnEndPlay.RemoveDynamic(this, &UObjectExtension::HandleOwnerEndPlay);
 	}
 	BoundActor.Reset();
 
@@ -267,11 +267,11 @@ void UHNObjectExtension::EndExtension(EEndPlayReason::Type Reason)
 		EndPlay(Reason);
 	}
 
-	UHNExtensionRegistry::Get()->Remove(this);
+	UObjectExtensionRegistry::Get()->Remove(this);
 	MarkPendingKill();
 }
 
-void UHNObjectExtension::RemoveExtension()
+void UObjectExtension::RemoveExtension()
 {
 	EndExtension(EEndPlayReason::Destroyed);
 }
@@ -280,17 +280,17 @@ void UHNObjectExtension::RemoveExtension()
 // Activation / ticking
 // -------------------------------------------------------------------------------------------------------------
 
-void UHNObjectExtension::Activate()
+void UObjectExtension::Activate()
 {
 	SetActiveInternal(true);
 }
 
-void UHNObjectExtension::Deactivate()
+void UObjectExtension::Deactivate()
 {
 	SetActiveInternal(false);
 }
 
-void UHNObjectExtension::SetActiveInternal(bool bNewActive)
+void UObjectExtension::SetActiveInternal(bool bNewActive)
 {
 	if (State == EState::Ended || bActive == bNewActive)
 	{
@@ -305,7 +305,7 @@ void UHNObjectExtension::SetActiveInternal(bool bNewActive)
 	}
 }
 
-void UHNObjectExtension::RegisterTicks()
+void UObjectExtension::RegisterTicks()
 {
 	UWorld* World = GetWorld();
 	if (!World)
@@ -322,13 +322,13 @@ void UHNObjectExtension::RegisterTicks()
 
 	for (int32 i = 0; i < 4; ++i)
 	{
-		FHNExtensionTickFunction& Function = TickFunctions[i];
+		FObjectExtensionTickFunction& Function = TickFunctions[i];
 		if (Function.IsTickFunctionRegistered())
 		{
 			continue;
 		}
 		Function.Target = this;
-		Function.Group = static_cast<EHNExtensionTickGroup>(i);
+		Function.Group = static_cast<EExtensionTickGroup>(i);
 		Function.TickGroup = GroupToEngine[i];
 		Function.EndTickGroup = GroupToEngine[i];
 		Function.bCanEverTick = true;
@@ -340,9 +340,9 @@ void UHNObjectExtension::RegisterTicks()
 	RefreshTickEnabled();
 }
 
-void UHNObjectExtension::UnregisterTicks()
+void UObjectExtension::UnregisterTicks()
 {
-	for (FHNExtensionTickFunction& Function : TickFunctions)
+	for (FObjectExtensionTickFunction& Function : TickFunctions)
 	{
 		if (Function.IsTickFunctionRegistered())
 		{
@@ -352,7 +352,7 @@ void UHNObjectExtension::UnregisterTicks()
 	}
 }
 
-void UHNObjectExtension::RefreshTickEnabled()
+void UObjectExtension::RefreshTickEnabled()
 {
 	for (int32 i = 0; i < 4; ++i)
 	{
@@ -363,18 +363,18 @@ void UHNObjectExtension::RefreshTickEnabled()
 	}
 }
 
-void UHNObjectExtension::SetTickGroupEnabled(EHNExtensionTickGroup Group, bool bEnabled)
+void UObjectExtension::SetTickGroupEnabled(EExtensionTickGroup Group, bool bEnabled)
 {
 	bTickRuntime[static_cast<int32>(Group)] = bEnabled;
 	RefreshTickEnabled();
 }
 
-bool UHNObjectExtension::IsTickGroupEnabled(EHNExtensionTickGroup Group) const
+bool UObjectExtension::IsTickGroupEnabled(EExtensionTickGroup Group) const
 {
 	return bTickRuntime[static_cast<int32>(Group)];
 }
 
-void UHNObjectExtension::DispatchTick(EHNExtensionTickGroup Group, float DeltaSeconds)
+void UObjectExtension::DispatchTick(EExtensionTickGroup Group, float DeltaSeconds)
 {
 	if (State != EState::Playing || !bActive)
 	{
@@ -382,9 +382,9 @@ void UHNObjectExtension::DispatchTick(EHNExtensionTickGroup Group, float DeltaSe
 	}
 	switch (Group)
 	{
-	case EHNExtensionTickGroup::PrePhysics: TickPrePhysics(DeltaSeconds); break;
-	case EHNExtensionTickGroup::DuringPhysics: TickDuringPhysics(DeltaSeconds); break;
-	case EHNExtensionTickGroup::PostPhysics: TickPostPhysics(DeltaSeconds); break;
-	case EHNExtensionTickGroup::PostUpdateWork: TickPostUpdateWork(DeltaSeconds); break;
+	case EExtensionTickGroup::PrePhysics: TickPrePhysics(DeltaSeconds); break;
+	case EExtensionTickGroup::DuringPhysics: TickDuringPhysics(DeltaSeconds); break;
+	case EExtensionTickGroup::PostPhysics: TickPostPhysics(DeltaSeconds); break;
+	case EExtensionTickGroup::PostUpdateWork: TickPostUpdateWork(DeltaSeconds); break;
 	}
 }

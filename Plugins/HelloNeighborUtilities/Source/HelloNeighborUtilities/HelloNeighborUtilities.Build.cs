@@ -13,7 +13,10 @@ public class HelloNeighborUtilities : ModuleRules
 			"Engine",
 			"Json",
 			"JsonUtilities",
-			"DeveloperSettings"
+			"DeveloperSettings",
+			"GameplayTasks",
+			"AIModule",
+			"NavigationSystem"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

@@ -23,11 +23,13 @@ over time, each as its own self-contained piece.
    - [Project settings](#project-settings)
    - [Save file layout](#save-file-layout)
 4. [Object Extensions](#object-extensions)
-5. [JSON object (`HN JSON`)](#json-object-hn-json)
-6. [Editor toolbar](#editor-toolbar)
-7. [Blueprint reference](#blueprint-reference)
-8. [Migrating from IgorSaves](#migrating-from-igorsaves)
-9. [Project layout & extending](#project-layout--extending)
+5. [Behavior (AI task system)](#behavior-ai-task-system)
+6. [JSON object (`Json Data`)](#json-object-json-data)
+7. [Editor toolbar](#editor-toolbar)
+8. [Blueprint reference](#blueprint-reference)
+9. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
+10. [Migrating from IgorSaves](#migrating-from-igorsaves)
+11. [Project layout & extending](#project-layout--extending)
 
 ---
 
@@ -43,14 +45,15 @@ Everything appears in Blueprint under the **Hello Neighbor** category.
 | Feature | What it gives you |
 |---|---|
 | Subsystem-based save system | Works on whatever GameInstance/GameMode the project uses. No base classes. |
-| `HN Saveable` interface + component | Make any Actor saveable, or register any Object. |
+| `Saveable` interface + component | Make any Actor saveable, or register any Object. |
 | Per-level object state | Transform, spawn/destroy handling, your own variables via JSON. |
 | Rotating autosaves + user saves | `autosave0..N` that cycle on a timer, plus unlimited named user saves. |
 | Custom save names | `HNRSave_0`, `HNSaveGame_3`... blank falls back to `sf_0`. |
 | Save tags | Several tags per save; projects choose which tags survive **Clear Saves**. |
 | Object Extensions | Component-like logic you can add to **any** object, with Post Begin Play and four tick groups. |
+| Behavior | The Hello Neighbor style AI task system (priorities, queue, parallel tasks, random weighted Base tasks, move/anim/wait). |
 | Encrypted files | AES-256 with a per-project key. |
-| `HN JSON` | Blueprint-friendly JSON object, including a wildcard get/set for any variable type. |
+| `Json Data` | Blueprint-friendly JSON object, including a wildcard get/set for any variable type. |
 | Editor toolbar | **Clear Saves** / **Clear All Saves** button (bin with a red X, the same icon as the editor's Delete action). |
 
 ---
@@ -62,29 +65,29 @@ Everything appears in Blueprint under the **Hello Neighbor** category.
 |---|---|
 | `UHNSaveGameSubsystem` (GameInstance subsystem) | Files, slots, tags, encryption, autosave rotation, `gp.sav`/`os.sav`, deleting. Created automatically. |
 | `UHNSaveWorldSubsystem` (World subsystem) | Per-level work: gathers saveables, writes/restores them, applies the active save after a level starts. Created automatically in game worlds. |
-| `IHNSaveable` / `HN Saveable Component` | How actors opt in. |
+| `ISaveable` / `Saveable Component` | How actors opt in. |
 | `UHNSaveLibrary` | One-node Blueprint shortcuts that take any world-context object. |
-| `UHNJson` | The data container handed to your save/load events. |
+| `UJsonData` | The data container handed to your save/load events. |
 
 Because these are subsystems, **no custom GameInstance or GameMode is required**. Call them from wherever suits you:
 a GameMode, a pause-menu widget, a trigger actor, a level blueprint.
 
 ### Making things saveable
-**Any Actor (interface):** *Class Settings > Interfaces > Add > HN Saveable*, then implement what you need. All functions are optional.
+**Any Actor (interface):** *Class Settings > Interfaces > Add > Saveable*, then implement what you need. All functions are optional.
 
 | Event / function | Purpose |
 |---|---|
-| `HN On Save (Json Object)` | Write your variables into the JSON. Transform is stored automatically. |
-| `HN On Load (Json Object)` | Read them back. Transform is restored automatically. |
-| `HN On Pre Save` | Last-moment prep right before writing. |
-| `HN On Post Load` | Like BeginPlay, but after a save was applied. |
-| `HN Get Lifecycle` | `Dynamic` (default) or `Persistent`. |
-| `HN Skip Save` | Return true to leave this actor out of saves right now. |
+| `On Save (Json Object)` | Write your variables into the JSON. Transform is stored automatically. |
+| `On Load (Json Object)` | Read them back. Transform is restored automatically. |
+| `On Pre Save` | Last-moment prep right before writing. |
+| `On Post Load` | Like BeginPlay, but after a save was applied. |
+| `Get Save Lifecycle` | `Dynamic` (default) or `Persistent`. |
+| `Should Skip Save` | Return true to leave this actor out of saves right now. |
 
-**Any Actor (component):** add **HN Saveable Component** and bind `On Save` / `On Load` / `On Pre Save` / `On Post Load`.
+**Any Actor (component):** add **Saveable Component** and bind `On Save` / `On Load` / `On Pre Save` / `On Post Load`.
 Options: `Save Enabled`, `Save Transform`, `Lifecycle`. Handy when you can't edit an actor's interfaces.
 
-**Non-actor objects:** implement HN Saveable on the object and call `Register Saveable Object (Object, Key)` on the HN Save World
+**Non-actor objects:** implement Saveable on the object and call `Register Saveable Object (Object, Key)` on the Save World
 Subsystem. The key must be stable between sessions.
 
 **Lifecycle**
@@ -98,41 +101,54 @@ Common one-node calls (any Blueprint with a world context):
 
 | Node | Does |
 |---|---|
-| `HN Save Game` | User save. Slot -1 = next free. |
-| `HN Save Game With Params` | User save with a custom name and tags (see below). |
-| `HN Autosave` | Writes the current rotating autosave slot. |
-| `HN Load Save (Save Name)` | Makes that save active, opens its level; objects are restored when the level starts. |
-| `HN Load Active Save` | Reloads the active save (last loaded or written this session). False if there is none. |
-| `HN Continue Latest Save` | Same as Load Save, for the newest save. |
-| `HN Get Latest Save` | Returns the newest save's info (`Found`, file name, level, date, tags) without loading it. |
-| `HN Get Save by Name` | Info for one save ("sf_4", "HNRSave_0"); `Found` is false if it does not exist. |
-| `HN Get All Saves` / `HN Get Saves with Tag` / `HN Get Latest Save with Tag` | Query the slot list. |
-| `HN Has Any Saves` / `HN Delete Save` / `HN Rename Save` | Housekeeping. |
-| `HN Start New Game` | Forgets the active save so the first level isn't overwritten by an old one. |
-| `HN Clear Saves (Include Protected)` | Delete saves at runtime (same rules as the toolbar). |
+| `Save Game` | User save. Slot -1 = next free. |
+| `Save Game With Params` | User save with a custom name and tags (see below). |
+| `Autosave` | Writes the current rotating autosave slot. |
+| `Load Save (Save Name)` | Makes that save active, opens its level; objects are restored when the level starts. |
+| `Load Active Save` | Reloads the active save (last loaded or written this session). False if there is none. |
+| `Continue Latest Save` | Same as Load Save, for the newest save. |
+| `Get Latest Save` | Returns the newest save's info (`Found`, file name, level, date, tags) without loading it. |
+| `Get Save by Name` | Info for one save ("sf_4", "HNRSave_0"); `Found` is false if it does not exist. |
+| `Get All Saves` / `Get Saves with Tag` / `Get Latest Save with Tag` | Query the slot list. |
+| `Has Any Saves` / `Delete Save` / `Rename Save` | Housekeeping. |
+| `Start New Game` | Forgets the active save so the first level isn't overwritten by an old one. |
+| `Clear Saves (Include Protected)` | Delete saves at runtime (same rules as the toolbar). |
 
-The **HN Save Game Subsystem** also has: `Get Saves by Level`, `Get Saves with Any Tag` / `All Tags`, `Get Latest User Save` / `Latest Autosave` / `Oldest Save`,
+The **Save Game Subsystem** also has: `Get Saves by Level`, `Get Saves with Any Tag` / `All Tags`, `Get Latest User Save` / `Latest Autosave` / `Oldest Save`,
 `Continue Latest Save with Tag`, `Set Save Tags` / `Add Save Tag` / `Remove Save Tag` (edit tags of an existing save), `Rename Save` (user saves only).
 
-For the full API use **Get HN Save Game Subsystem** (slot list, info, delete, tags, `On Save Game` event) and
-**Get HN Save World Subsystem** (`Set Saving Enabled`, `Is Level Loaded`, `On Level Loaded`, `Load Level Objects`, registration).
+For the full API use **Get Game Instance Subsystem** (class `Save Game Subsystem`) (slot list, info, delete, tags, `On Save Game` event) and
+**Get Save World Subsystem** (`Set Saving Enabled`, `Is Level Loaded`, `On Level Loaded`, `Load Level Objects`, registration).
 
-**Debugging a load:** every load logs a line like `LoadLevelObjects: save 'sf_0', level '/Game/Maps/X': 12 object(s) in save, 12 restored ...` under `LogHNUtilities`, and warns when the level is missing from the save, nothing in the level implements `HN Saveable`, or a saved object has no match in the level. Check the Output Log first if `HN On Load` does not fire.
+**Getting the Json Data outside On Save / On Load.** The `Json Data` an object was saved with is not only available inside the
+events:
 
-**Loops are prevented:** loading a save that belongs to the level you are already in restores it in place instead of reopening the level, so calling `HN Continue Latest Save` / `HN Load Save` from that level's GameMode BeginPlay is safe. Loading a save for a *different* level opens that level as usual.
+| Node | Returns |
+|---|---|
+| `Get Saved Object Data (Object, Save Name)` | What a save file holds for that object (Save Name blank = active/newest save). `Found` is false if it is not in the save. |
+| `Get Loaded Object Data (Object)` | The `Json Data` the object received in its last `On Load`. |
+| `Capture Object Data (Object)` | What the object would be saved with right now (runs `On Pre Save` / `On Save`, writes no file). |
+| `Get Save Data (Save Name)` | The whole save as `Json Data` (Version, StartMap, Tags, DateTime, Maps...). |
+
+The first three also exist on the **HN Save World Subsystem** (`Get Saved Object Data by Key` reads objects that do not exist right now, with a level
+and save name); `Get Save Data` is on the **HN Save Game Subsystem**. The object must be saveable (Saveable interface/component, or registered).
+
+**Debugging a load:** every load logs a line like `LoadLevelObjects: save 'sf_0', level '/Game/Maps/X': 12 object(s) in save, 12 restored ...` under `LogHNUtilities`, and warns when the level is missing from the save, nothing in the level implements `Saveable`, or a saved object has no match in the level. Check the Output Log first if `On Load` does not fire.
+
+**Loops are prevented:** loading a save that belongs to the level you are already in restores it in place instead of reopening the level, so calling `Continue Latest Save` / `Load Save` from that level's GameMode BeginPlay is safe. Loading a save for a *different* level opens that level as usual.
 
 **Timing:** don't call the save nodes from a GameInstance Blueprint's *Event Init*. In UE 4.27 that event runs before the engine creates subsystems, so the plugin isn't there yet (the log says so). Use GameMode/Level BeginPlay, a widget, or anything later.
 
 If a load returns false, the reason is logged (`LogHNUtilities`, warning) and shown as red on-screen text in non-shipping builds: unknown name, key mismatch, missing file, or no world. Names may be given as `sf_0`, `sf_0.sav` or in any case.
 
 **When is a save applied?** One tick after a level begins play, *if a save is active*. A save becomes active when you call
-`HN Load Save` / `HN Continue Latest Save`, and after any save is written during the session. Enable
-*Auto Load Latest Save On Level Start* for the original always-load behaviour. Call `HN Start New Game` for a fresh game.
+`Load Save` / `Continue Latest Save`, and after any save is written during the session. Enable
+*Auto Load Latest Save On Level Start* for the original always-load behaviour. Call `Start New Game` for a fresh game.
 
 Saves carry over other levels' data: saving in level B keeps what was saved for level A in the same file.
 
 ### Custom save names
-`FHNSaveParams.SaveName` is a **file-name prefix**:
+`FSaveGameParams.SaveName` is a **file-name prefix**:
 
 | Save Name | Files created |
 |---|---|
@@ -146,7 +162,7 @@ Saves carry over other levels' data: saving in level B keeps what was saved for 
 * `Make User Save File Name (Prefix, Slot)` previews the result.
 
 ### Save tags and Clear Saves
-Every save can carry **any number of tags** (`FHNSaveParams.Tags`, an array of Names), e.g. `Story`, `Checkpoint`, `Manual`, `DoNotDelete`.
+Every save can carry **any number of tags** (`FSaveGameParams.Tags`, an array of Names), e.g. `Story`, `Checkpoint`, `Manual`, `DoNotDelete`.
 Autosaves automatically get the tag `Autosave`.
 
 Projects configure, in *Project Settings > Plugins > Hello Neighbor Utilities > Save System|Tags*, a list of **Protected Save Tags**:
@@ -158,7 +174,7 @@ Example: protect `Story` and `Checkpoint`; a developer's "Clear Saves" wipes tes
 want to ship or revisit. Saves that can't be decrypted (wrong key) have unknown tags, so *Clear Saves* skips them and
 *Clear All Saves* removes them. `gp.sav` and `os.sav` (settings files) are never deleted by either.
 
-Query helpers: `Get Saves With Tag`, `Is Save Protected`, and each `HN Slot Data` exposes its `Tags`.
+Query helpers: `Get Saves With Tag`, `Is Save Protected`, and each `Save Slot Data` exposes its `Tags`.
 
 ### Project settings
 *Project Settings > Plugins > Hello Neighbor Utilities*
@@ -207,7 +223,7 @@ An **Object Extension** is a small reusable piece of logic that you attach to *a
 it is not limited to actors: it works on actors, components, the GameInstance, widgets, or any plain `UObject`.
 (Other names for the same idea: Blueprint Extensions, BP Extensions, Base Extensions.)
 
-**Make one:** Content Browser > Blueprint Class > pick **HN Object Extension** as the parent. Open it and use the events:
+**Make one:** Content Browser > Blueprint Class > pick **Object Extension** as the parent. Open it and use the events:
 
 | Event | When |
 |---|---|
@@ -224,7 +240,7 @@ Ticking is **off by default**: tick the groups you need in the extension's **Cla
 `Tick Interval`, `Tick When Paused`) or switch them at runtime with `Set Tick Group Enabled`. Inactive extensions do not tick.
 
 **Add one:** the `Add Object Extension by Class` node (works on any object; `Unique` returns the existing one instead of a
-second copy; `Tags` adds extension tags), or put an **HN Extensions** component on an actor and list the extensions in
+second copy; `Tags` adds extension tags), or put an **Extension Host** component on an actor and list the extensions in
 its details (class list, or *Instanced Extensions* to tweak values per actor).
 
 **Find them:**
@@ -246,8 +262,64 @@ owners End Play runs when the world is torn down or within about a second after 
 
 ---
 
-## JSON object (`HN JSON`)
-`UHNJson` is the object passed to your `On Save` / `On Load` events. Nodes live under **Hello Neighbor > JSON**:
+## Behavior (AI task system)
+
+A recreation of the task system Hello Neighbor's AI is built on, ported from
+[ShatalovBehavior](https://gitlab.com/thelightxen/ShatalovBehavior) by XenFFly (MIT, see
+`Source/HelloNeighborUtilities/Private/Behavior/LICENSE-ShatalovBehavior.txt`), which recreates the system by Anton Shatalov.
+It is built on Unreal's `UGameplayTask`. Unlike the original, you do not need a special owner Actor: add a
+**Behavior Component** to any Actor (for movement tasks, a Character/Pawn with an AI Controller).
+
+**Quick start**
+1. Add a **Behavior Component** to your AI Character. Leave *Auto Start* on.
+2. Make Blueprint classes with parent **Behavior** (right-click > Blueprint Class > All Classes > *Behavior*), one per thing the AI can do.
+3. Make one more Behavior, set its **Type** to **Base**, and fill its **Behaviors** list with your tasks (weight, cooldown, max per stage, random repeats).
+4. Set the component's **Start Behavior** to that Base behavior. The AI now picks tasks from the list on its own.
+
+**The chain.** The component owns the *root* behavior. Tasks run as a chain below it:
+`Root -> Base (random picker) -> Task -> sub-task ...`. Parallel tasks run beside the chain.
+
+| Type | Meaning |
+|---|---|
+| **Default** | A normal task. It runs as the child of the task that started it. |
+| **Parallel** | Runs separately from the chain (e.g. a task that watches for noise while the AI walks). |
+| **Base** | Holds a list of Default tasks and picks one at random (by weight) whenever nothing is running below it. |
+
+**Priority.** Lower number = higher priority (default 127). A new task with an equal or higher priority than the running one
+replaces it (the old one finishes as *Skipped*, code `OverrideTask`). A lower-priority task waits in the queue until the
+running one ends. *Only One Instance* stops a second copy of the same class from running.
+
+**Events** (override them in your Behavior): `Event Beh Start`, `Event Beh Tick`, `On Behavior Finished (Result, Failed Code)`,
+`On Child Behavior Finished`, `On Move Completed`, `On Interrupt`.
+
+**Results.** `Finish Behavior (Success | Failed | Skipped, Failed Code)`. The parent receives them in `On Child Behavior Finished`,
+so a parent can react to e.g. `Failed` with code `CantMove`.
+
+| Node | What it does |
+|---|---|
+| `Run Behavior (Class, Ready)` | Starts a child (or queues it). *Ready = false* lets you set values first, then call `Ready`. |
+| `Run Delayed Behavior (Class, Time)` | Starts it after the delay, once nothing else is running or queued. |
+| `Finish Behavior` | Ends this task and its children. |
+| `Set Interrupted` / `Is Interrupted` | Asks the task to wrap up fast (`On Interrupt`). |
+| `Set Is Locked` / `Is Locked` | A locked task (and its parents) cannot finish until unlocked. |
+| `Is Behavior Valid` | **Check this first in any delegate/timer/tick** that can fire after the task finished. |
+| `Get Parent / Child Behavior`, `Get Behavior Owner`, `Get Behavior Base`, `Get Last Behavior`, `Get Behavior In Queue`, `Get Parallel Behaviors`, `Get Debug Hierarchy` | Navigate the chain. |
+| `Get AI Controller`, `Set Used Actor` / `Get Used Actor` | Helpers for the Pawn and for a thing the task works on. |
+| `Run Beh Move (Location, Acceptance Radius)` | Walks the Pawn there with pathfinding; result arrives in `On Move Completed`. |
+| `Run Beh Anim (Animation, Looping, Reset Pose)` | Plays an animation on the Character mesh. |
+| Behavior Component: `Start Behaviors`, `Stop Behaviors`, `Run Behavior`, `Get Root Behavior`, `Is Behavior Running` | Control from the Actor's side. |
+
+Built-in tasks (also usable as parent classes or via `Run Behavior`): **Beh Move**, **Beh Anim**, **Beh Wait** (`Wait Time`).
+
+**Rules of thumb.** Unbind any delegate you bound in `Event Beh Start` inside `On Behavior Finished`. Use `Is Behavior Valid`
+before touching things from timers. In C++ use the `BehDelay` helper instead of raw timers.
+
+If you also have the original ShatalovBehavior plugin installed, remove it: the class names are the same.
+
+---
+
+## JSON object (`Json Data`)
+`UJsonData` is the object passed to your `On Save` / `On Load` events. Nodes live under **Hello Neighbor > JSON**:
 get/set for Bool, String, Float, Integer(64), Vector, Rotator, Transform, nested objects, and arrays of these, plus
 `Set/Get Value as Wildcard` which stores **any** variable type (structs, arrays, enums, soft references) without per-type nodes.
 Nested objects returned by the getters are owned by their parent, so you don't need to keep references alive.
@@ -262,17 +334,40 @@ Both ask for confirmation and report how many files were deleted/kept. They work
 The editor module is not part of packaged builds.
 
 ## Blueprint reference
-All categories are under **Hello Neighbor** (`Hello Neighbor|Save`, `Hello Neighbor|JSON`). Search for `HN` in the node palette.
+All categories are under **Hello Neighbor** (`Hello Neighbor|Save`, `Hello Neighbor|JSON`). Everything is under the **Hello Neighbor** category in the node palette.
+
+## Naming and upgrading from older versions
+
+Functions, structs, enums and normal classes no longer carry an `HN` prefix. The prefix stays only on the plugin's
+subsystems, function libraries and settings (`HN Save Game Subsystem`, `HN Save World Subsystem`, `HN Save Library`,
+`HN Object Extension Library`, Project Settings). Nodes to get the subsystems were removed: use Unreal's own
+**Get Game Instance Subsystem** / **Get World Subsystem** nodes, or the library shortcuts that take a world context.
+
+If you already used an earlier version in Blueprints, add the redirects from [`Docs/CoreRedirects.ini`](Docs/CoreRedirects.ini)
+to your project's `Config/DefaultEngine.ini` so existing nodes, variables and interface functions are renamed automatically,
+then open and re-save the affected assets.
+
+| Old | New |
+|---|---|
+| `HN JSON` (`UHNJson`) | `Json Data` (`UJsonData`) |
+| `HN Saveable` interface / `HN Saveable Component` | `Saveable` / `Saveable Component` |
+| `HN On Save / On Load / On Pre Save / On Post Load` | `On Save / On Load / On Pre Save / On Post Load` |
+| `HN Get Lifecycle` / `HN Skip Save` | `Get Save Lifecycle` / `Should Skip Save` |
+| `HN Slot Data`, `HN Save Params`, `HN Save Type`, `HN Save Lifecycle` | `Save Slot Data`, `Save Game Params`, `Save Type`, `Save Lifecycle` |
+| `HN Object Extension`, `HN Extensions` component | `Object Extension`, `Extension Host` |
+| `HN Save Game`, `HN Load Save`, ... | `Save Game`, `Load Save`, ... |
+
+---
 
 ## Migrating from IgorSaves
 | IgorSaves | Here |
 |---|---|
 | `UHelloNeighborRebornGameInstance` | `UHNSaveGameSubsystem` (no subclassing) |
 | `AHelloNeighborRebornGameMode` + `URecoveryData` | `UHNSaveWorldSubsystem` |
-| `AFlatActor` | `IHNSaveable` / `HN Saveable Component` |
-| `UJSONLibrary` | `UHNJson` |
+| `AFlatActor` | `ISaveable` / `Saveable Component` |
+| `UJSONLibrary` | `UJsonData` |
 | `EncryptionJsonKey`, `TimeAutosave` | Project Settings |
-| `m_oSlotData`, `LoadSlotFile` | active slot, `HN Load Save` |
+| `m_oSlotData`, `LoadSlotFile` | active slot, `Load Save` |
 
 Behaviour differences: saves are only auto-applied when active (see above); fixes for a duplicate-variable compile error, the
 `"TIme"` key typo (old saves still read), and crashes on missing/empty files. The original source is kept in `_Legacy/`
@@ -284,7 +379,8 @@ HelloNeighborUtilities.uplugin
 Resources/                     icons
 Source/HelloNeighborUtilities/        Runtime module
   Public|Private/Core            settings, log category
-  Public|Private/Json            UHNJson
+  Public|Private/Json            UJsonData
+  Public|Private/Behavior        AI task system (from ShatalovBehavior, MIT)
   Public|Private/Save            save system
   Public|Private/Extensions      Object Extensions
 Source/HelloNeighborUtilitiesEditor/  Editor module (toolbar)

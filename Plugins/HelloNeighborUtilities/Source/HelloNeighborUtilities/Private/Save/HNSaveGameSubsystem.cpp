@@ -2,7 +2,7 @@
 
 #include "Core/HNLog.h"
 #include "Core/HNUtilitiesSettings.h"
-#include "Json/HNJson.h"
+#include "Json/JsonData.h"
 #include "Save/HNSaveWorldSubsystem.h"
 
 #include "Algo/Sort.h"
@@ -68,8 +68,8 @@ void UHNSaveGameSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 
-	GameParams = NewObject<UHNJson>(this);
-	OtherSettings = NewObject<UHNJson>(this);
+	GameParams = NewObject<UJsonData>(this);
+	OtherSettings = NewObject<UJsonData>(this);
 
 	ReadSettingsFile(GameParamsFile, GameParams);
 	ReadSettingsFile(OtherSettingsFile, OtherSettings);
@@ -190,7 +190,7 @@ bool UHNSaveGameSubsystem::ReadSave(const FString& SaveName, TSharedPtr<FJsonObj
 	return ReadSaveFile(SaveName, OutJson);
 }
 
-bool UHNSaveGameSubsystem::WriteSave(EHNSaveType Type, const FString& FileName, const TSharedPtr<FJsonObject>& Json)
+bool UHNSaveGameSubsystem::WriteSave(ESaveType Type, const FString& FileName, const TSharedPtr<FJsonObject>& Json)
 {
 	FString JsonString;
 	if (!JsonToString(Json, JsonString))
@@ -215,7 +215,7 @@ bool UHNSaveGameSubsystem::WriteSave(EHNSaveType Type, const FString& FileName, 
 	FillAesKey(Key);
 	FAES::EncryptData(Data.GetData(), Data.Num(), Key);
 
-	const bool bAutosave = (Type == EHNSaveType::Auto);
+	const bool bAutosave = (Type == ESaveType::Auto);
 
 	FPlatformFileManager::Get().GetPlatformFile().CreateDirectoryTree(*FPaths::GetPath(GetSavePath(FileName)));
 	if (!FFileHelper::SaveArrayToFile(Data, *GetSavePath(FileName)))
@@ -225,7 +225,7 @@ bool UHNSaveGameSubsystem::WriteSave(EHNSaveType Type, const FString& FileName, 
 		return false;
 	}
 
-	const FHNSlotData NewData = SlotDataFromJson(*Json, FileName, bAutosave);
+	const FSaveSlotData NewData = SlotDataFromJson(*Json, FileName, bAutosave);
 	(bAutosave ? AutosavesData : UsersavesData).Add(FileName, NewData);
 	ActiveSlot = NewData;
 
@@ -244,9 +244,9 @@ bool UHNSaveGameSubsystem::WriteSave(EHNSaveType Type, const FString& FileName, 
 // Slot index
 // -------------------------------------------------------------------------------------------------------------
 
-FHNSlotData UHNSaveGameSubsystem::SlotDataFromJson(const FJsonObject& Json, const FString& FileName, bool bAutosave)
+FSaveSlotData UHNSaveGameSubsystem::SlotDataFromJson(const FJsonObject& Json, const FString& FileName, bool bAutosave)
 {
-	FHNSlotData Data;
+	FSaveSlotData Data;
 	Data.FileName = FileName;
 	Data.bAutosave = bAutosave;
 
@@ -281,7 +281,7 @@ FHNSlotData UHNSaveGameSubsystem::SlotDataFromJson(const FJsonObject& Json, cons
 	return Data;
 }
 
-bool UHNSaveGameSubsystem::BuildSlotData(const FString& FileName, bool bAutosave, FHNSlotData& OutData) const
+bool UHNSaveGameSubsystem::BuildSlotData(const FString& FileName, bool bAutosave, FSaveSlotData& OutData) const
 {
 	TSharedPtr<FJsonObject> Json;
 	if (!ReadSave(FileName, Json))
@@ -311,11 +311,11 @@ TArray<FString> UHNSaveGameSubsystem::FindSaveFileNames()
 	return Names;
 }
 
-FHNSlotData UHNSaveGameSubsystem::ReadSlotDataFromDisk(const FString& SaveName, bool& bOutReadable)
+FSaveSlotData UHNSaveGameSubsystem::ReadSlotDataFromDisk(const FString& SaveName, bool& bOutReadable)
 {
 	TSharedPtr<FJsonObject> Json;
 	bOutReadable = ReadSaveFile(SaveName, Json) && Json.IsValid();
-	return bOutReadable ? SlotDataFromJson(*Json, SaveName, SaveName.StartsWith(AutosavePrefix)) : FHNSlotData();
+	return bOutReadable ? SlotDataFromJson(*Json, SaveName, SaveName.StartsWith(AutosavePrefix)) : FSaveSlotData();
 }
 
 void UHNSaveGameSubsystem::LoadSlotIndex()
@@ -326,7 +326,7 @@ void UHNSaveGameSubsystem::LoadSlotIndex()
 	for (const FString& FileName : FindSaveFileNames())
 	{
 		bool bReadable = false;
-		const FHNSlotData Data = ReadSlotDataFromDisk(FileName, bReadable);
+		const FSaveSlotData Data = ReadSlotDataFromDisk(FileName, bReadable);
 		if (!bReadable)
 		{
 			UE_LOG(LogHNUtilities, Warning, TEXT("Could not read save '%s' (wrong key or corrupted file)"), *FileName);
@@ -336,26 +336,26 @@ void UHNSaveGameSubsystem::LoadSlotIndex()
 	}
 }
 
-TArray<FHNSlotData> UHNSaveGameSubsystem::GetAllSaves(bool bIncludeAutoSave, bool bSort, bool bCheckExists) const
+TArray<FSaveSlotData> UHNSaveGameSubsystem::GetAllSaves(bool bIncludeAutoSave, bool bSort, bool bCheckExists) const
 {
-	TArray<FHNSlotData> Result;
+	TArray<FSaveSlotData> Result;
 	UsersavesData.GenerateValueArray(Result);
 
 	if (bIncludeAutoSave)
 	{
-		TArray<FHNSlotData> Autosaves;
+		TArray<FSaveSlotData> Autosaves;
 		AutosavesData.GenerateValueArray(Autosaves);
 		Result.Append(Autosaves);
 	}
 
 	if (bCheckExists)
 	{
-		Result.RemoveAll([](const FHNSlotData& Element) { return !IsSaveFileUsable(Element.FileName); });
+		Result.RemoveAll([](const FSaveSlotData& Element) { return !IsSaveFileUsable(Element.FileName); });
 	}
 
 	if (bSort)
 	{
-		Algo::Sort(Result, [](const FHNSlotData& A, const FHNSlotData& B) { return A.GetDateTime() > B.GetDateTime(); });
+		Algo::Sort(Result, [](const FSaveSlotData& A, const FSaveSlotData& B) { return A.GetDateTime() > B.GetDateTime(); });
 	}
 
 	return Result;
@@ -371,19 +371,19 @@ int32 UHNSaveGameSubsystem::GetMaxSaves() const
 	return UHNUtilitiesSettings::Get()->MaxUserSaves;
 }
 
-FHNSlotData UHNSaveGameSubsystem::GetInfoSaveFile(const FString& SaveName) const
+FSaveSlotData UHNSaveGameSubsystem::GetInfoSaveFile(const FString& SaveName) const
 {
-	if (const FHNSlotData* Found = AutosavesData.Find(SaveName))
+	if (const FSaveSlotData* Found = AutosavesData.Find(SaveName))
 	{
 		return *Found;
 	}
-	if (const FHNSlotData* Found = UsersavesData.Find(SaveName))
+	if (const FSaveSlotData* Found = UsersavesData.Find(SaveName))
 	{
 		return *Found;
 	}
 
 	UE_LOG(LogHNUtilities, Warning, TEXT("Save file '%s' not found"), *SaveName);
-	return FHNSlotData();
+	return FSaveSlotData();
 }
 
 bool UHNSaveGameSubsystem::DoesSaveExist(const FString& SaveName) const
@@ -407,7 +407,7 @@ FString UHNSaveGameSubsystem::MakeUserSaveFileName(const FString& Prefix, int32 
 	if (Slot < 0)
 	{
 		Slot = 0;
-		for (const TPair<FString, FHNSlotData>& Pair : UsersavesData)
+		for (const TPair<FString, FSaveSlotData>& Pair : UsersavesData)
 		{
 			FString Number = Pair.Key;
 			if (Number.RemoveFromStart(Clean, ESearchCase::IgnoreCase) && Number.IsNumeric())
@@ -419,22 +419,22 @@ FString UHNSaveGameSubsystem::MakeUserSaveFileName(const FString& Prefix, int32 
 	return FString::Printf(TEXT("%s%d"), *Clean, Slot);
 }
 
-TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesWithTag(FName Tag, bool bIncludeAutosaves) const
+TArray<FSaveSlotData> UHNSaveGameSubsystem::GetSavesWithTag(FName Tag, bool bIncludeAutosaves) const
 {
-	TArray<FHNSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
-	Result.RemoveAll([Tag](const FHNSlotData& Slot) { return !Slot.HasTag(Tag); });
+	TArray<FSaveSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
+	Result.RemoveAll([Tag](const FSaveSlotData& Slot) { return !Slot.HasTag(Tag); });
 	return Result;
 }
 
-const FHNSlotData* UHNSaveGameSubsystem::FindSlot(const FString& NormalizedName) const
+const FSaveSlotData* UHNSaveGameSubsystem::FindSlot(const FString& NormalizedName) const
 {
-	for (const TMap<FString, FHNSlotData>* Map : { &UsersavesData, &AutosavesData })
+	for (const TMap<FString, FSaveSlotData>* Map : { &UsersavesData, &AutosavesData })
 	{
-		if (const FHNSlotData* Exact = Map->Find(NormalizedName))
+		if (const FSaveSlotData* Exact = Map->Find(NormalizedName))
 		{
 			return Exact;
 		}
-		for (const TPair<FString, FHNSlotData>& Pair : *Map)
+		for (const TPair<FString, FSaveSlotData>& Pair : *Map)
 		{
 			if (Pair.Key.Equals(NormalizedName, ESearchCase::IgnoreCase))
 			{
@@ -445,16 +445,16 @@ const FHNSlotData* UHNSaveGameSubsystem::FindSlot(const FString& NormalizedName)
 	return nullptr;
 }
 
-FHNSlotData UHNSaveGameSubsystem::GetSaveByName(const FString& SaveName, bool& bFound)
+FSaveSlotData UHNSaveGameSubsystem::GetSaveByName(const FString& SaveName, bool& bFound)
 {
 	const FString Name = NormalizeSaveName(SaveName);
 	bFound = false;
 	if (Name.IsEmpty())
 	{
-		return FHNSlotData();
+		return FSaveSlotData();
 	}
 
-	const FHNSlotData* Slot = FindSlot(Name);
+	const FSaveSlotData* Slot = FindSlot(Name);
 	if (!Slot)
 	{
 		LoadSlotIndex();
@@ -465,7 +465,23 @@ FHNSlotData UHNSaveGameSubsystem::GetSaveByName(const FString& SaveName, bool& b
 		bFound = true;
 		return *Slot;
 	}
-	return FHNSlotData();
+	return FSaveSlotData();
+}
+
+UJsonData* UHNSaveGameSubsystem::GetSaveData(const FString& SaveName, bool& bFound)
+{
+	bFound = false;
+	TSharedPtr<FJsonObject> Root;
+	const FString Name = NormalizeSaveName(SaveName);
+	const bool bRead = Name.IsEmpty() ? ReadActiveOrLatestSave(Root) : ReadSave(Name, Root);
+	if (!bRead || !Root.IsValid())
+	{
+		return nullptr;
+	}
+	UJsonData* Json = NewObject<UJsonData>(this);
+	Json->JsonParsed = Root;
+	bFound = true;
+	return Json;
 }
 
 bool UHNSaveGameSubsystem::HasAnySaves() const
@@ -473,30 +489,30 @@ bool UHNSaveGameSubsystem::HasAnySaves() const
 	return GetAllSaves(true, false, true).Num() > 0;
 }
 
-TArray<FHNSlotData> UHNSaveGameSubsystem::GetUserSaves() const
+TArray<FSaveSlotData> UHNSaveGameSubsystem::GetUserSaves() const
 {
-	TArray<FHNSlotData> Result = GetAllSaves(false, true, true);
+	TArray<FSaveSlotData> Result = GetAllSaves(false, true, true);
 	return Result;
 }
 
-TArray<FHNSlotData> UHNSaveGameSubsystem::GetAutosaves() const
+TArray<FSaveSlotData> UHNSaveGameSubsystem::GetAutosaves() const
 {
-	TArray<FHNSlotData> Result = GetAllSaves(true, true, true);
-	Result.RemoveAll([](const FHNSlotData& Slot) { return !Slot.bAutosave; });
+	TArray<FSaveSlotData> Result = GetAllSaves(true, true, true);
+	Result.RemoveAll([](const FSaveSlotData& Slot) { return !Slot.bAutosave; });
 	return Result;
 }
 
-TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesByLevel(const FString& LevelName, bool bIncludeAutosaves) const
+TArray<FSaveSlotData> UHNSaveGameSubsystem::GetSavesByLevel(const FString& LevelName, bool bIncludeAutosaves) const
 {
-	TArray<FHNSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
-	Result.RemoveAll([&LevelName](const FHNSlotData& Slot) { return !LevelNamesMatch(Slot.LevelName, LevelName); });
+	TArray<FSaveSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
+	Result.RemoveAll([&LevelName](const FSaveSlotData& Slot) { return !LevelNamesMatch(Slot.LevelName, LevelName); });
 	return Result;
 }
 
-TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesWithAnyTag(const TArray<FName>& Tags, bool bIncludeAutosaves) const
+TArray<FSaveSlotData> UHNSaveGameSubsystem::GetSavesWithAnyTag(const TArray<FName>& Tags, bool bIncludeAutosaves) const
 {
-	TArray<FHNSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
-	Result.RemoveAll([&Tags](const FHNSlotData& Slot)
+	TArray<FSaveSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
+	Result.RemoveAll([&Tags](const FSaveSlotData& Slot)
 	{
 		for (const FName& Tag : Tags)
 		{
@@ -510,10 +526,10 @@ TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesWithAnyTag(const TArray<FName>
 	return Result;
 }
 
-TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesWithAllTags(const TArray<FName>& Tags, bool bIncludeAutosaves) const
+TArray<FSaveSlotData> UHNSaveGameSubsystem::GetSavesWithAllTags(const TArray<FName>& Tags, bool bIncludeAutosaves) const
 {
-	TArray<FHNSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
-	Result.RemoveAll([&Tags](const FHNSlotData& Slot)
+	TArray<FSaveSlotData> Result = GetAllSaves(bIncludeAutosaves, true, true);
+	Result.RemoveAll([&Tags](const FSaveSlotData& Slot)
 	{
 		for (const FName& Tag : Tags)
 		{
@@ -527,38 +543,38 @@ TArray<FHNSlotData> UHNSaveGameSubsystem::GetSavesWithAllTags(const TArray<FName
 	return Result;
 }
 
-FHNSlotData UHNSaveGameSubsystem::GetLatestSaveWithTag(FName Tag, bool& bFound, bool bIncludeAutosaves) const
+FSaveSlotData UHNSaveGameSubsystem::GetLatestSaveWithTag(FName Tag, bool& bFound, bool bIncludeAutosaves) const
 {
-	const TArray<FHNSlotData> Saves = GetSavesWithTag(Tag, bIncludeAutosaves);
+	const TArray<FSaveSlotData> Saves = GetSavesWithTag(Tag, bIncludeAutosaves);
 	bFound = Saves.Num() > 0;
-	return bFound ? Saves[0] : FHNSlotData();
+	return bFound ? Saves[0] : FSaveSlotData();
 }
 
-FHNSlotData UHNSaveGameSubsystem::GetLatestUserSave(bool& bFound) const
+FSaveSlotData UHNSaveGameSubsystem::GetLatestUserSave(bool& bFound) const
 {
-	const TArray<FHNSlotData> Saves = GetUserSaves();
+	const TArray<FSaveSlotData> Saves = GetUserSaves();
 	bFound = Saves.Num() > 0;
-	return bFound ? Saves[0] : FHNSlotData();
+	return bFound ? Saves[0] : FSaveSlotData();
 }
 
-FHNSlotData UHNSaveGameSubsystem::GetLatestAutosave(bool& bFound) const
+FSaveSlotData UHNSaveGameSubsystem::GetLatestAutosave(bool& bFound) const
 {
-	const TArray<FHNSlotData> Saves = GetAutosaves();
+	const TArray<FSaveSlotData> Saves = GetAutosaves();
 	bFound = Saves.Num() > 0;
-	return bFound ? Saves[0] : FHNSlotData();
+	return bFound ? Saves[0] : FSaveSlotData();
 }
 
-FHNSlotData UHNSaveGameSubsystem::GetOldestSave(bool& bFound, bool bIncludeAutosaves) const
+FSaveSlotData UHNSaveGameSubsystem::GetOldestSave(bool& bFound, bool bIncludeAutosaves) const
 {
-	const TArray<FHNSlotData> Saves = GetAllSaves(bIncludeAutosaves, true, true);
+	const TArray<FSaveSlotData> Saves = GetAllSaves(bIncludeAutosaves, true, true);
 	bFound = Saves.Num() > 0;
-	return bFound ? Saves.Last() : FHNSlotData();
+	return bFound ? Saves.Last() : FSaveSlotData();
 }
 
 bool UHNSaveGameSubsystem::ContinueLatestSaveWithTag(FName Tag, bool bIncludeAutosaves)
 {
 	bool bFound = false;
-	const FHNSlotData Slot = GetLatestSaveWithTag(Tag, bFound, bIncludeAutosaves);
+	const FSaveSlotData Slot = GetLatestSaveWithTag(Tag, bFound, bIncludeAutosaves);
 	if (!bFound)
 	{
 		UE_LOG(LogHNUtilities, Warning, TEXT("ContinueLatestSaveWithTag: no save carries the tag '%s'."), *Tag.ToString());
@@ -570,7 +586,7 @@ bool UHNSaveGameSubsystem::ContinueLatestSaveWithTag(FName Tag, bool bIncludeAut
 bool UHNSaveGameSubsystem::RenameSave(const FString& SaveName, const FString& NewName)
 {
 	bool bFound = false;
-	FHNSlotData Slot = GetSaveByName(SaveName, bFound);
+	FSaveSlotData Slot = GetSaveByName(SaveName, bFound);
 	if (!bFound || Slot.bAutosave)
 	{
 		UE_LOG(LogHNUtilities, Warning, TEXT("RenameSave: '%s' is not a user save."), *SaveName);
@@ -611,7 +627,7 @@ bool UHNSaveGameSubsystem::RenameSave(const FString& SaveName, const FString& Ne
 bool UHNSaveGameSubsystem::SetSaveTags(const FString& SaveName, const TArray<FName>& Tags)
 {
 	bool bFound = false;
-	const FHNSlotData Slot = GetSaveByName(SaveName, bFound);
+	const FSaveSlotData Slot = GetSaveByName(SaveName, bFound);
 	TSharedPtr<FJsonObject> Root;
 	if (!bFound || !ReadSave(Slot.FileName, Root) || !Root.IsValid())
 	{
@@ -637,8 +653,8 @@ bool UHNSaveGameSubsystem::SetSaveTags(const FString& SaveName, const TArray<FNa
 	Root->SetArrayField(TEXT("Tags"), Values);
 
 	// WriteSave makes the written file the active save; rewriting tags must not change what is active.
-	const FHNSlotData PreviousActive = ActiveSlot;
-	const bool bOk = WriteSave(Slot.bAutosave ? EHNSaveType::Auto : EHNSaveType::User, Slot.FileName, Root);
+	const FSaveSlotData PreviousActive = ActiveSlot;
+	const bool bOk = WriteSave(Slot.bAutosave ? ESaveType::Auto : ESaveType::User, Slot.FileName, Root);
 	ActiveSlot = PreviousActive;
 	return bOk;
 }
@@ -646,7 +662,7 @@ bool UHNSaveGameSubsystem::SetSaveTags(const FString& SaveName, const TArray<FNa
 bool UHNSaveGameSubsystem::AddSaveTag(const FString& SaveName, FName Tag)
 {
 	bool bFound = false;
-	FHNSlotData Slot = GetSaveByName(SaveName, bFound);
+	FSaveSlotData Slot = GetSaveByName(SaveName, bFound);
 	if (!bFound || Tag.IsNone())
 	{
 		return false;
@@ -659,7 +675,7 @@ bool UHNSaveGameSubsystem::AddSaveTag(const FString& SaveName, FName Tag)
 bool UHNSaveGameSubsystem::RemoveSaveTag(const FString& SaveName, FName Tag)
 {
 	bool bFound = false;
-	FHNSlotData Slot = GetSaveByName(SaveName, bFound);
+	FSaveSlotData Slot = GetSaveByName(SaveName, bFound);
 	if (!bFound)
 	{
 		return false;
@@ -669,7 +685,7 @@ bool UHNSaveGameSubsystem::RemoveSaveTag(const FString& SaveName, FName Tag)
 	return SetSaveTags(Slot.FileName, Tags);
 }
 
-bool UHNSaveGameSubsystem::IsSaveProtected(const FHNSlotData& Slot)
+bool UHNSaveGameSubsystem::IsSaveProtected(const FSaveSlotData& Slot)
 {
 	for (const FName& Protected : UHNUtilitiesSettings::Get()->ProtectedSaveTags)
 	{
@@ -689,7 +705,7 @@ int32 UHNSaveGameSubsystem::ClearSavesOnDisk(bool bIncludeProtected, int32* OutK
 	for (const FString& Name : FindSaveFileNames())
 	{
 		bool bReadable = false;
-		const FHNSlotData Data = ReadSlotDataFromDisk(Name, bReadable);
+		const FSaveSlotData Data = ReadSlotDataFromDisk(Name, bReadable);
 
 		bool bDelete = bIncludeProtected;
 		if (!bIncludeProtected)
@@ -723,7 +739,7 @@ int32 UHNSaveGameSubsystem::ClearSaves(bool bIncludeProtected)
 	LoadSlotIndex();
 	if (ActiveSlot.IsValidSlot() && !IsSaveFileUsable(ActiveSlot.FileName))
 	{
-		ActiveSlot = FHNSlotData();
+		ActiveSlot = FSaveSlotData();
 	}
 	SaveSettingsInternal();
 	return Deleted;
@@ -741,7 +757,7 @@ bool UHNSaveGameSubsystem::LoadSlotFile(const FString& FileName)
 #if !UE_BUILD_SHIPPING
 		if (GEngine)
 		{
-			GEngine->AddOnScreenDebugMessage(-1, 6.f, FColor::Red, FString::Printf(TEXT("HN Load failed: %s"), *Reason));
+			GEngine->AddOnScreenDebugMessage(-1, 6.f, FColor::Red, FString::Printf(TEXT("Load failed: %s"), *Reason));
 		}
 #endif
 		return false;
@@ -766,7 +782,7 @@ bool UHNSaveGameSubsystem::LoadSlotFile(const FString& FileName)
 		                            *Name, *FPaths::ProjectSavedDir(), GetSaveCount(), UsersavesData.Num(), AutosavesData.Num()));
 	}
 
-	const FHNSlotData Info = GetInfoSaveFile(Name);
+	const FSaveSlotData Info = GetInfoSaveFile(Name);
 	if (!IsSaveFileUsable(Name))
 	{
 		return Fail(FString::Printf(TEXT("Save file '%s' no longer exists on disk."), *Name));
@@ -812,16 +828,16 @@ bool UHNSaveGameSubsystem::LoadActiveSave()
 	return LoadSlotFile(ActiveSlot.FileName);
 }
 
-FHNSlotData UHNSaveGameSubsystem::GetLatestSave(bool& bFound, bool bIncludeAutosaves) const
+FSaveSlotData UHNSaveGameSubsystem::GetLatestSave(bool& bFound, bool bIncludeAutosaves) const
 {
-	const TArray<FHNSlotData> Saves = GetAllSaves(bIncludeAutosaves, true, true);
+	const TArray<FSaveSlotData> Saves = GetAllSaves(bIncludeAutosaves, true, true);
 	bFound = Saves.Num() > 0;
-	return bFound ? Saves[0] : FHNSlotData();
+	return bFound ? Saves[0] : FSaveSlotData();
 }
 
 bool UHNSaveGameSubsystem::ContinueLatestSave()
 {
-	const TArray<FHNSlotData> Saves = GetAllSaves(true, true, true);
+	const TArray<FSaveSlotData> Saves = GetAllSaves(true, true, true);
 	if (Saves.Num() == 0)
 	{
 		UE_LOG(LogHNUtilities, Warning, TEXT("ContinueLatestSave: no saves found."));
@@ -832,7 +848,7 @@ bool UHNSaveGameSubsystem::ContinueLatestSave()
 
 void UHNSaveGameSubsystem::ClearActiveSave()
 {
-	ActiveSlot = FHNSlotData();
+	ActiveSlot = FSaveSlotData();
 }
 
 void UHNSaveGameSubsystem::DeleteSave(const FString& InSaveName)
@@ -843,7 +859,7 @@ void UHNSaveGameSubsystem::DeleteSave(const FString& InSaveName)
 
 	if (ActiveSlot.FileName == SaveName)
 	{
-		ActiveSlot = FHNSlotData();
+		ActiveSlot = FSaveSlotData();
 	}
 
 	FPlatformFileManager::Get().GetPlatformFile().DeleteFile(*GetSavePath(SaveName));
@@ -872,7 +888,7 @@ bool UHNSaveGameSubsystem::ReadActiveOrLatestSave(TSharedPtr<FJsonObject>& OutJs
 	FString SaveName = ActiveSlot.FileName;
 	if (SaveName.IsEmpty())
 	{
-		const TArray<FHNSlotData> Saves = GetAllSaves(true, true, true);
+		const TArray<FSaveSlotData> Saves = GetAllSaves(true, true, true);
 		if (Saves.Num() == 0)
 		{
 			return false;
@@ -886,7 +902,7 @@ bool UHNSaveGameSubsystem::ReadActiveOrLatestSave(TSharedPtr<FJsonObject>& OutJs
 // Settings files (gp.sav / os.sav): Base64 JSON, not encrypted (same as the original)
 // -------------------------------------------------------------------------------------------------------------
 
-bool UHNSaveGameSubsystem::ReadSettingsFile(const FString& FileName, UHNJson* Target) const
+bool UHNSaveGameSubsystem::ReadSettingsFile(const FString& FileName, UJsonData* Target) const
 {
 	Target->JsonParsed = MakeShared<FJsonObject>();
 
@@ -907,7 +923,7 @@ bool UHNSaveGameSubsystem::ReadSettingsFile(const FString& FileName, UHNJson* Ta
 	return true;
 }
 
-void UHNSaveGameSubsystem::WriteSettingsFile(const FString& FileName, UHNJson* Source) const
+void UHNSaveGameSubsystem::WriteSettingsFile(const FString& FileName, UJsonData* Source) const
 {
 	FString JsonString;
 	if (!Source || !JsonToString(Source->JsonParsed, JsonString))
@@ -928,10 +944,10 @@ void UHNSaveGameSubsystem::SaveSettingsInternal()
 
 	OtherSettings->SetValueAsInteger(TEXT("SlotSave"), CurrentAutosaveSlot);
 
-	UHNJson* Saves = nullptr;
+	UJsonData* Saves = nullptr;
 	if (OtherSettings->CreateObjectValue(TEXT("Saves"), Saves))
 	{
-		const TArray<FHNSlotData> AllSaves = GetAllSaves(false, false, false);
+		const TArray<FSaveSlotData> AllSaves = GetAllSaves(false, false, false);
 		for (int32 i = 0; i < AllSaves.Num(); ++i)
 		{
 			Saves->SetValueAsString(FString::FromInt(i), AllSaves[i].FileName);
