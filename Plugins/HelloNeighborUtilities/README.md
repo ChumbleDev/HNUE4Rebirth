@@ -24,12 +24,13 @@ over time, each as its own self-contained piece.
    - [Save file layout](#save-file-layout)
 4. [Object Extensions](#object-extensions)
 5. [Behavior (AI task system)](#behavior-ai-task-system)
-6. [JSON object (`Json Data`)](#json-object-json-data)
-7. [Editor toolbar](#editor-toolbar)
-8. [Blueprint reference](#blueprint-reference)
-9. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
-10. [Migrating from IgorSaves](#migrating-from-igorsaves)
-11. [Project layout & extending](#project-layout--extending)
+6. [Rotating Component](#rotating-component)
+7. [JSON object (`Json Data`)](#json-object-json-data)
+8. [Editor toolbar](#editor-toolbar)
+9. [Blueprint reference](#blueprint-reference)
+10. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
+11. [Migrating from IgorSaves](#migrating-from-igorsaves)
+12. [Project layout & extending](#project-layout--extending)
 
 ---
 
@@ -52,6 +53,7 @@ Everything appears in Blueprint under the **Hello Neighbor** category.
 | Save tags | Several tags per save; projects choose which tags survive **Clear Saves**. |
 | Object Extensions | Component-like logic you can add to **any** object, with Post Begin Play and four tick groups. |
 | Behavior | The Hello Neighbor style AI task system (priorities, queue, parallel tasks, random weighted Base tasks, move/anim/wait). |
+| Rotating Component | Turns any Scene Component: continuous spin or sweep to an angle, easing, loop / ping-pong, spin up/down, pivot. |
 | Encrypted files | AES-256 with a per-project key. |
 | `Json Data` | Blueprint-friendly JSON object, including a wildcard get/set for any variable type. |
 | Editor toolbar | **Clear Saves** / **Clear All Saves** button (bin with a red X, the same icon as the editor's Delete action). |
@@ -315,6 +317,28 @@ Built-in tasks (also usable as parent classes or via `Run Behavior`): **Beh Move
 before touching things from timers. In C++ use the `BehDelay` helper instead of raw timers.
 
 If you also have the original ShatalovBehavior plugin installed, remove it: the class names are the same.
+
+---
+
+## Rotating Component
+A general-purpose rotator, written from scratch for this plugin (no Hello Neighbor code or assets are used). It covers what the Mod Kit's Rotation Component exposes (state, angle, speed, loop, alpha, tick interval, state-change event) and goes further.
+Add **Rotating Component** to any Actor and drag it under the component you want to turn (a mesh, a light, a camera, a whole
+group): it rotates whatever it is attached to. To turn a different component, pick it in **Target Component** or call `Set Target`.
+The target's Mobility must be **Movable**.
+
+| Setting | What it does |
+|---|---|
+| Mode: Continuous | Spins forever at `Rotation Rate` (degrees per second per axis, negative = other way). |
+| Mode: To Angle | Turns by `Target Angle` over `Duration`, with `Easing`, then `Loop Mode`: **Once**, **Loop** or **Ping-Pong**. |
+| Speed Multiplier | Scales either mode; negative runs backwards. Changes ease in over `Spin Up Time` / `Spin Down Time`. |
+| Start Delay, Start Rotating | Wait before turning; turn at Begin Play or wait for `Start Rotation`. |
+| Local Space, Pivot Offset | Local or world axes; turn around a point other than the origin (in the target's local space). |
+| Tick Interval, Tick When Paused | Cheaper updates for background props; keep turning in pause menus. |
+
+Nodes (**Hello Neighbor > Rotation**): `Start Rotation`, `Stop Rotation` (with spin down), `Set Rotating`, `Reset Rotation`
+(restores the Begin Play transform), `Set Sweep Progress` (scrub a To Angle sweep from 0 to 1, e.g. a lever), `Play Forward` / `Play Reverse` / `Toggle Direction` (a door or gate that opens and closes, turning around smoothly mid-swing), `Rotate By` (one-off sweep, e.g. open a door 90 degrees in 1.5 s), `Spin At`, `Set Speed Multiplier`,
+`Set Target`, `Is Rotating`, `Get Current Speed`, `Get Sweep Progress`, `Get Cycle Count`.
+Events: `On Rotation Started`, `On Rotation Stopped`, `On Rotation Finished` (a Once sweep reached its end), `On Cycle Completed`.
 
 ---
 
