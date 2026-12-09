@@ -85,9 +85,22 @@ a GameMode, a pause-menu widget, a trigger actor, a level blueprint.
 | `On Post Load` | Like BeginPlay, but after a save was applied. |
 | `Get Save Lifecycle` | `Dynamic` (default) or `Persistent`. |
 | `Should Skip Save` | Return true to leave this actor out of saves right now. |
+| `Should Save Transform` | Components only: also save and restore the (Scene) component's relative transform. Default false. |
 
 **Any Actor (component):** add **Saveable Component** and bind `On Save` / `On Load` / `On Pre Save` / `On Post Load`.
 Options: `Save Enabled`, `Save Transform`, `Lifecycle`. Handy when you can't edit an actor's interfaces.
+
+**Components (Actor or Scene Component):** add the **Saveable** interface to the component's own class
+(*Class Settings > Interfaces*, or in C++). Every component that implements it is found automatically, on any actor in the level,
+whether or not the actor itself is saveable. No registration needed.
+* Key: `<actor key>/<component name>`. Default and Components-panel components keep their names between sessions, so this is stable.
+  A component added at runtime (Add Component nodes) gets an automatic name that can change; the log warns once per such component.
+  Give it a fixed name, or add it in the Components panel.
+* Scene components can opt in to saving their **relative transform** by returning true from `Should Save Transform`.
+* On load, the owner actor is restored (or respawned, if it is Dynamic) first, then its components get `On Load`.
+* Components are always `Persistent`: they are never spawned or destroyed on their own, only their state is restored.
+* `Get Saved Object Data`, `Get Loaded Object Data` and `Capture Object Data` accept components too.
+* If a component is also registered through `Register Saveable Object`, it is saved once, not twice.
 
 **Non-actor objects:** implement Saveable on the object and call `Register Saveable Object (Object, Key)` on the Save World
 Subsystem. The key must be stable between sessions.
@@ -345,7 +358,12 @@ Events: `On Rotation Started`, `On Rotation Stopped`, `On Rotation Finished` (a 
 ## JSON object (`Json Data`)
 `UJsonData` is the object passed to your `On Save` / `On Load` events. Nodes live under **Hello Neighbor > JSON**:
 get/set for Bool, String, Float, Integer(64), Vector, Rotator, Transform, nested objects, and arrays of these, plus
-`Set/Get Value as Wildcard` which stores **any** variable type (structs, arrays, enums, soft references) without per-type nodes.
+`Set/Get Value as Wildcard` which stores **any** single variable (structs, enums, soft references...) without per-type nodes.
+For containers there are three more universal pairs, each taking any element type:
+**`Set/Get Array as Wildcard`**, **`Set/Get Set as Wildcard`** and **`Set/Get Map as Wildcard`**. Wire in your variable and the pin takes its type.
+`Get ... as Wildcard` returns false (and leaves the variable alone) when the field is missing or was stored as something else.
+Arrays and sets are written as JSON arrays and maps as JSON objects, so a Set restores in whatever order the engine chooses.
+Keep map keys to simple types (string, name, number, enum): they become JSON object keys.
 Nested objects returned by the getters are owned by their parent, so you don't need to keep references alive.
 
 ## Editor toolbar

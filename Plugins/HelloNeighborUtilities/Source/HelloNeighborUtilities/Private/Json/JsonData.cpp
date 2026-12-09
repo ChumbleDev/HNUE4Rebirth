@@ -499,6 +499,41 @@ TSharedRef<FJsonValue> UJsonData::ReceiveValueWildcard(FProperty* Property, TSha
     else return Value.ToSharedRef();
 }
 
+bool UJsonData::SetContainerWildcard(const FString& FieldName, FProperty* Property, void* ValuePtr)
+{
+    if (!Property || !ValuePtr || !JsonParsed.IsValid())
+    {
+        return false;
+    }
+    JsonParsed->SetField(FieldName, SetupValueWildcard(Property, ValuePtr));
+    return true;
+}
+
+bool UJsonData::GetContainerWildcard(const FString& FieldName, FProperty* Property, void* ValuePtr)
+{
+    if (!Property || !ValuePtr || !JsonParsed.IsValid())
+    {
+        return false;
+    }
+
+    const TSharedPtr<FJsonValue> Field = JsonParsed->TryGetField(FieldName);
+    if (!Field.IsValid() || Field->IsNull())
+    {
+        return false;
+    }
+
+    // Arrays and sets are stored as JSON arrays, maps as JSON objects.
+    const bool bWantsObject = CastField<FMapProperty>(Property) != nullptr;
+    if (Field->Type != (bWantsObject ? EJson::Object : EJson::Array))
+    {
+        UE_LOG(LogHNUtilities, Warning, TEXT("Json Data: field '%s' is not stored as the %s that was asked for."), *FieldName, bWantsObject ? TEXT("map") : TEXT("array/set"));
+        return false;
+    }
+
+    const TSharedRef<FJsonValue> Value = ReceiveValueWildcard(Property, Field);
+    return FJsonObjectConverter::JsonValueToUProperty(Value, Property, ValuePtr, 0, 0);
+}
+
 bool UJsonData::GetObjectByKey(const FString& FieldName, UJsonData*& ReturnObject)
 {
     if (IsValid(this) && JsonParsed.IsValid())

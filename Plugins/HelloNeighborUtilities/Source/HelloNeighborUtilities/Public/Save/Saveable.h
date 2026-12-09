@@ -37,6 +37,13 @@ public:
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Hello Neighbor|Save")
 	void OnPreSave();
 
+	/**
+	 * Components only: return true to also save and restore the component's relative transform
+	 * (only used when this interface is on a Scene Component). Default: false.
+	 */
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Hello Neighbor|Save")
+	bool ShouldSaveTransform();
+
 	/** Write your variables into JsonObject. Transform is stored automatically. */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Hello Neighbor|Save")
 	void OnSave(UJsonData* JsonObject);

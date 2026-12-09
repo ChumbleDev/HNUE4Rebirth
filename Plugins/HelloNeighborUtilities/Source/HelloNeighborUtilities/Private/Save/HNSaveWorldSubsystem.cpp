@@ -11,6 +11,8 @@
 #include "Engine/Level.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Components/ActorComponent.h"
+#include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 #include "Containers/Ticker.h"
 #include "TimerManager.h"
@@ -94,7 +96,104 @@ namespace
 
 	bool WantsTransform(const FSaveTarget& T)
 	{
+		if (T.bIsComponent)
+		{
+			return Cast<USceneComponent>(T.Object) && HasInterface(T) && ISaveable::Execute_ShouldSaveTransform(T.Object);
+		}
 		return T.Actor && (!T.Component || T.Component->bSaveTransform);
+	}
+
+	/** Adds a target for every component of Actor that implements Saveable. Keys are "<ActorKey>/<ComponentName>". */
+	void AppendComponentTargets(AActor* Actor, const FString& ActorKey, TArray<FSaveTarget>& Out)
+	{
+		if (!IsValid(Actor))
+		{
+			return;
+		}
+		static TSet<FString> Warned;
+		TInlineComponentArray<UActorComponent*> Components;
+		Actor->GetComponents(Components);
+		for (UActorComponent* Component : Components)
+		{
+			if (!IsValid(Component) || !Component->GetClass()->ImplementsInterface(USaveable::StaticClass()))
+			{
+				continue;
+			}
+			FSaveTarget Target;
+			Target.Object = Component;
+			Target.bIsComponent = true;
+			Target.Key = ActorKey + TEXT("/") + Component->GetName();
+			if (Component->CreationMethod == EComponentCreationMethod::Instance && !Warned.Contains(Target.Key))
+			{
+				Warned.Add(Target.Key);
+				UE_LOG(LogHNUtilities, Warning,
+				       TEXT("Saveable component '%s' was added at runtime, so its name may differ between sessions and its data may not be found again. Give it a fixed name or add it in the Components panel."),
+				       *Target.Key);
+			}
+			Out.Add(Target);
+		}
+	}
+
+	/** Target for one component that implements Saveable (key uses the owner's current path). */
+	bool MakeComponentTarget(UActorComponent* Component, FSaveTarget& Out)
+	{
+		AActor* Owner = IsValid(Component) ? Component->GetOwner() : nullptr;
+		if (!Owner || !Component->GetClass()->ImplementsInterface(USaveable::StaticClass()))
+		{
+			return false;
+		}
+		Out = FSaveTarget();
+		Out.Object = Component;
+		Out.bIsComponent = true;
+		Out.Key = StripPIEPrefix(Owner->GetPathName()) + TEXT("/") + Component->GetName();
+		return true;
+	}
+
+	/** Writes the fields every saved object has (lifecycle, actor class/name/transform, component kind/transform). */
+	void WriteTargetHeader(const FSaveTarget& T, UJsonData* Json)
+	{
+		Json->JsonParsed->SetNumberField(TEXT("Lifecycle"), static_cast<int32>(GetLifecycle(T)));
+		if (T.Actor)
+		{
+			Json->JsonParsed->SetStringField(TEXT("Class"), FSoftClassPath(T.Actor->GetClass()).ToString());
+			Json->JsonParsed->SetStringField(TEXT("Name"), T.Actor->GetName());
+			if (WantsTransform(T))
+			{
+				Json->SetValueAsTransform(TEXT("Transform"), T.Actor->GetActorTransform());
+			}
+		}
+		else if (T.bIsComponent)
+		{
+			Json->JsonParsed->SetStringField(TEXT("Kind"), TEXT("Component"));
+			if (WantsTransform(T))
+			{
+				if (const USceneComponent* Scene = Cast<USceneComponent>(T.Object))
+				{
+					Json->SetValueAsTransform(TEXT("Transform"), Scene->GetRelativeTransform());
+				}
+			}
+		}
+	}
+
+	void ApplySavedTransform(const FSaveTarget& T, UJsonData* Json)
+	{
+		if (!WantsTransform(T) || !Json->JsonParsed->HasField(TEXT("Transform")))
+		{
+			return;
+		}
+		FTransform Transform;
+		if (!Json->GetValueAsTransform(TEXT("Transform"), Transform))
+		{
+			return;
+		}
+		if (T.Actor)
+		{
+			T.Actor->SetActorTransform(Transform, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		else if (USceneComponent* Scene = Cast<USceneComponent>(T.Object))
+		{
+			Scene->SetRelativeTransform(Transform, false, nullptr, ETeleportType::TeleportPhysics);
+		}
 	}
 
 	void DispatchPreSave(const FSaveTarget& T)
@@ -296,13 +395,24 @@ void UHNSaveWorldSubsystem::GatherTargets(TArray<FSaveTarget>& OutTargets) const
 			{
 				OutTargets.Add(Target);
 			}
+			AppendComponentTargets(*It, StripPIEPrefix(It->GetPathName()), OutTargets);
 		}
 	}
 
+	// Registered objects (skipping any that were already picked up as an actor or component).
+	TSet<const UObject*> Already;
+	for (const FSaveTarget& Existing : OutTargets)
+	{
+		Already.Add(Existing.Object);
+	}
 	for (const TPair<FString, TWeakObjectPtr<UObject>>& Pair : RegisteredObjects)
 	{
 		if (UObject* Object = Pair.Value.Get())
 		{
+			if (Already.Contains(Object))
+			{
+				continue;
+			}
 			FSaveTarget Target;
 			Target.Object = Object;
 			Target.Key = Pair.Key;
@@ -324,6 +434,13 @@ bool UHNSaveWorldSubsystem::MakeTargetFor(UObject* Object, FSaveTarget& OutTarge
 	if (AActor* Actor = Cast<AActor>(Object))
 	{
 		if (MakeActorTarget(Actor, OutTarget))
+		{
+			return true;
+		}
+	}
+	if (UActorComponent* Component = Cast<UActorComponent>(Object))
+	{
+		if (MakeComponentTarget(Component, OutTarget))
 		{
 			return true;
 		}
@@ -422,16 +539,7 @@ UJsonData* UHNSaveWorldSubsystem::CaptureObjectData(UObject* Object, bool& bFoun
 
 	UJsonData* Json = NewObject<UJsonData>(this);
 	Json->JsonParsed = MakeShared<FJsonObject>();
-	Json->JsonParsed->SetNumberField(TEXT("Lifecycle"), static_cast<int32>(GetLifecycle(Target)));
-	if (Target.Actor)
-	{
-		Json->JsonParsed->SetStringField(TEXT("Class"), FSoftClassPath(Target.Actor->GetClass()).ToString());
-		Json->JsonParsed->SetStringField(TEXT("Name"), Target.Actor->GetName());
-		if (WantsTransform(Target))
-		{
-			Json->SetValueAsTransform(TEXT("Transform"), Target.Actor->GetActorTransform());
-		}
-	}
+	WriteTargetHeader(Target, Json);
 	DispatchSave(Target, Json);
 
 	bFound = true;
@@ -551,18 +659,7 @@ bool UHNSaveWorldSubsystem::SaveWithParams(ESaveType Type, const FSaveGameParams
 			Json->JsonParsed = MakeShared<FJsonObject>();
 			ObjectsJson->SetObjectField(Target.Key, Json->JsonParsed);
 
-			Json->JsonParsed->SetNumberField(TEXT("Lifecycle"), static_cast<int32>(GetLifecycle(Target)));
-
-			if (Target.Actor)
-			{
-				Json->JsonParsed->SetStringField(TEXT("Class"), FSoftClassPath(Target.Actor->GetClass()).ToString());
-				Json->JsonParsed->SetStringField(TEXT("Name"), Target.Actor->GetName());
-				if (WantsTransform(Target))
-				{
-					Json->SetValueAsTransform(TEXT("Transform"), Target.Actor->GetActorTransform());
-				}
-			}
-
+			WriteTargetHeader(Target, Json);
 			DispatchSave(Target, Json);
 		}
 	}
@@ -666,6 +763,7 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 
 	TArray<FSaveTarget> Targets;
 	GatherTargets(Targets);
+	const int32 NumFoundInLevel = Targets.Num();
 	LoadedData.Empty();
 
 	int32 NumInSave = 0;
@@ -694,13 +792,29 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 
 		TSet<FString> RestoredKeys;
 
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*ObjectsJson)->Values)
+		// Actors first (they may be respawned), then components, so a respawned actor's components exist by then.
+		TArray<TPair<FString, TSharedPtr<FJsonObject>>> Entries;
+		for (int32 Pass = 0; Pass < 2; ++Pass)
 		{
-			const TSharedPtr<FJsonObject> ObjectJson = Pair.Value.IsValid() ? Pair.Value->AsObject() : nullptr;
-			if (!ObjectJson.IsValid())
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Item : (*ObjectsJson)->Values)
 			{
-				continue;
+				const TSharedPtr<FJsonObject> Obj = Item.Value.IsValid() ? Item.Value->AsObject() : nullptr;
+				if (!Obj.IsValid())
+				{
+					continue;
+				}
+				FString Kind;
+				Obj->TryGetStringField(TEXT("Kind"), Kind);
+				if ((Kind == TEXT("Component")) == (Pass == 1))
+				{
+					Entries.Emplace(Item.Key, Obj);
+				}
 			}
+		}
+
+		for (const TPair<FString, TSharedPtr<FJsonObject>>& Pair : Entries)
+		{
+			const TSharedPtr<FJsonObject>& ObjectJson = Pair.Value;
 			++NumInSave;
 
 			int32 Index = INDEX_NONE;
@@ -716,6 +830,14 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 					Index = Targets.Add(Spawned);
 					IndexByKey.Add(Pair.Key, Index);
 					++NumSpawned;
+
+					// The respawned actor's saveable components can now receive their data too (keyed from the saved actor key).
+					const int32 FirstComponent = Targets.Num();
+					AppendComponentTargets(Spawned.Actor, Pair.Key, Targets);
+					for (int32 i = FirstComponent; i < Targets.Num(); ++i)
+					{
+						IndexByKey.Add(Targets[i].Key, i);
+					}
 				}
 			}
 
@@ -732,14 +854,7 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 			UJsonData* Json = NewObject<UJsonData>(this);
 			Json->JsonParsed = ObjectJson;
 
-			if (WantsTransform(Target) && ObjectJson->HasField(TEXT("Transform")))
-			{
-				FTransform Transform;
-				if (Json->GetValueAsTransform(TEXT("Transform"), Transform))
-				{
-					Target.Actor->SetActorTransform(Transform, false, nullptr, ETeleportType::TeleportPhysics);
-				}
-			}
+			ApplySavedTransform(Target, Json);
 
 			LoadedData.Add(Pair.Key, Json);
 			DispatchLoad(Target, Json);
@@ -765,14 +880,14 @@ bool UHNSaveWorldSubsystem::LoadLevelObjects()
 	}
 
 	UE_LOG(LogHNUtilities, Log, TEXT("LoadLevelObjects: save '%s', level '%s': %d object(s) in save, %d restored (%d respawned), %d saveable object(s) found in the level."),
-	       *SaveSys->GetActiveSlot().FileName, *GetLevelKey(), NumInSave, NumRestored, NumSpawned, Targets.Num() - NumSpawned);
+	       *SaveSys->GetActiveSlot().FileName, *GetLevelKey(), NumInSave, NumRestored, NumSpawned, NumFoundInLevel);
 	for (const FString& Key : MissedKeys)
 	{
 		UE_LOG(LogHNUtilities, Warning, TEXT("  Not restored (no matching saveable object in the level): %s"), *Key);
 	}
-	if (Targets.Num() - NumSpawned == 0)
+	if (NumFoundInLevel == 0)
 	{
-		UE_LOG(LogHNUtilities, Warning, TEXT("  No actor in this level implements Saveable or has a Saveable Component, so nothing receives On Load."));
+		UE_LOG(LogHNUtilities, Warning, TEXT("  No actor or component in this level implements Saveable (or has a Saveable Component), so nothing receives On Load."));
 	}
 
 	bLevelLoaded = bHasObjects;

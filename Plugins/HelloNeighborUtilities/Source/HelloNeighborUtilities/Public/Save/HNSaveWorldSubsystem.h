@@ -16,6 +16,8 @@ struct FSaveTarget
 	UObject* Object = nullptr;
 	AActor* Actor = nullptr;
 	USaveableComponent* Component = nullptr;
+	/** True when Object is a component (implementing Saveable) of some actor, not an actor itself. */
+	bool bIsComponent = false;
 	FString Key;
 };
 
