@@ -12,18 +12,11 @@ URotatingComponent::URotatingComponent()
 
 USceneComponent* URotatingComponent::ResolveTarget() const
 {
-	if (const AActor* Owner = GetOwner())
-	{
-		if (USceneComponent* Picked = Cast<USceneComponent>(TargetComponent.GetComponent(const_cast<AActor*>(Owner))))
-		{
-			return Picked;
-		}
-	}
 	if (USceneComponent* Parent = GetAttachParent())
 	{
 		return Parent;
 	}
-	// No parent (this is the root, or not attached): turn ourselves.
+	// No parent (this is the root): turn ourselves.
 	return const_cast<URotatingComponent*>(this);
 }
 
@@ -55,25 +48,6 @@ void URotatingComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	bRotating = false;
 	Super::EndPlay(EndPlayReason);
-}
-
-void URotatingComponent::SetTarget(USceneComponent* NewTarget)
-{
-	TargetComponent = FComponentReference();
-	TargetComponent.OverrideComponent = NewTarget;
-
-	if (USceneComponent* Target = ResolveTarget())
-	{
-		InitialRelativeTransform = Target->GetRelativeTransform();
-		bHaveInitial = true;
-	}
-	// A sweep in progress belongs to the old target.
-	bSweepActive = false;
-	AppliedQuat = FQuat::Identity;
-	if (bRotating && Mode == ERotatingMode::ToAngle)
-	{
-		StartSweep();
-	}
 }
 
 // ---- Control ------------------------------------------------------------------------------------------------
@@ -204,37 +178,53 @@ void URotatingComponent::RotateBy(FRotator Angle, float Time, ERotatingEase Ease
 	}
 }
 
+void URotatingComponent::EnterSweepMode()
+{
+	if (Mode != ERotatingMode::ToAngle || !bSweepActive)
+	{
+		Mode = ERotatingMode::ToAngle;
+		StartSweep();
+	}
+}
+
 void URotatingComponent::PlayForward()
 {
-	Mode = ERotatingMode::ToAngle;
+	EnterSweepMode();
 	SpeedMultiplier = FMath::Abs(SpeedMultiplier);
 	StartRotation();
+	TargetSpeed = SpeedMultiplier;
+	if (SpinUpTime <= 0.f && SpinDownTime <= 0.f)
+	{
+		CurrentSpeed = SpeedMultiplier;
+	}
 }
 
 void URotatingComponent::PlayReverse()
 {
-	Mode = ERotatingMode::ToAngle;
+	EnterSweepMode();
 	SpeedMultiplier = -FMath::Abs(SpeedMultiplier);
 	StartRotation();
+	TargetSpeed = SpeedMultiplier;
+	if (SpinUpTime <= 0.f && SpinDownTime <= 0.f)
+	{
+		CurrentSpeed = SpeedMultiplier;
+	}
 }
 
 void URotatingComponent::ToggleDirection()
 {
-	Mode = ERotatingMode::ToAngle;
+	EnterSweepMode();
 	if (bRotating && !bStopping)
 	{
-		SpeedMultiplier = -SpeedMultiplier;
-		TargetSpeed = SpeedMultiplier;
+		// Moving: turn around where it is.
+		if (SpeedMultiplier >= 0.f) { PlayReverse(); } else { PlayForward(); }
 		return;
 	}
-	if (bSweepActive && SweepAlpha() >= 1.f)
-	{
-		PlayReverse();
-	}
-	else
-	{
-		PlayForward();
-	}
+	const float Alpha = SweepAlpha();
+	if (Alpha >= 1.f)      { PlayReverse(); }
+	else if (Alpha <= 0.f) { PlayForward(); }
+	else if (SpeedMultiplier < 0.f) { PlayForward(); }
+	else                   { PlayReverse(); }
 }
 
 void URotatingComponent::SpinAt(FRotator NewRate)

@@ -40,8 +40,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FRotatingCycleEvent, int32, CycleCou
 
 /**
  * Rotates another Scene Component: fans, windmills, doors, gears, radars, pickups, traps, platforms...
- * An original implementation: put it anywhere in an Actor and it turns the component it is attached to (or any
- * component you pick as Target Component). It is not tied to a mesh.
+ * An original implementation: put it anywhere in an Actor and it turns the component it is attached to. It is not tied to a mesh.
  *
  *  - Continuous mode spins at a rate per axis. ToAngle mode turns by an angle over a duration, with easing and
  *    Once / Loop / Ping-Pong.
@@ -57,10 +56,6 @@ public:
 	URotatingComponent();
 
 	// ---- Setup -------------------------------------------------------------------------------------------
-
-	/** Which component turns. Leave empty to rotate the component this one is attached to (or this one, if it has no parent). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rotation", meta = (UseComponentPicker, AllowedClasses = "SceneComponent"))
-	FComponentReference TargetComponent;
 
 	/** Start rotating at Begin Play. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rotation")
@@ -192,10 +187,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Rotation")
 	void SetSpeedMultiplier(float NewMultiplier);
 
-	/** Picks which component turns (null = the one this is attached to). */
-	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Rotation")
-	void SetTarget(USceneComponent* NewTarget);
-
 	// ---- Queries -----------------------------------------------------------------------------------------
 
 	/** The component that is being turned right now. */
@@ -230,6 +221,7 @@ private:
 	float EaseAlpha(float Alpha) const;
 	float SweepAlpha() const;
 	void StartSweep();
+	void EnterSweepMode();
 	void Halt();
 
 	bool bRotating = false;

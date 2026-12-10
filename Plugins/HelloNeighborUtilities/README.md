@@ -25,12 +25,13 @@ over time, each as its own self-contained piece.
 4. [Object Extensions](#object-extensions)
 5. [Behavior (AI task system)](#behavior-ai-task-system)
 6. [Rotating Component](#rotating-component)
-7. [JSON object (`Json Data`)](#json-object-json-data)
-8. [Editor toolbar](#editor-toolbar)
-9. [Blueprint reference](#blueprint-reference)
-10. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
-11. [Migrating from IgorSaves](#migrating-from-igorsaves)
-12. [Project layout & extending](#project-layout--extending)
+7. [Climbing Box Component](#climbing-box-component)
+8. [JSON object (`Json Data`)](#json-object-json-data)
+9. [Editor toolbar](#editor-toolbar)
+10. [Blueprint reference](#blueprint-reference)
+11. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
+12. [Migrating from IgorSaves](#migrating-from-igorsaves)
+13. [Project layout & extending](#project-layout--extending)
 
 ---
 
@@ -53,6 +54,7 @@ Everything appears in Blueprint under the **Hello Neighbor** category.
 | Save tags | Several tags per save; projects choose which tags survive **Clear Saves**. |
 | Object Extensions | Component-like logic you can add to **any** object, with Post Begin Play and four tick groups. |
 | Behavior | The Hello Neighbor style AI task system (priorities, queue, parallel tasks, random weighted Base tasks, move/anim/wait). |
+| Climbing Box Component | A Box Component that makes Characters climb: ladders, vines, pipes. Grab, climb up/down, jump off, top exit point. |
 | Rotating Component | Turns any Scene Component: continuous spin or sweep to an angle, easing, loop / ping-pong, spin up/down, pivot. |
 | Encrypted files | AES-256 with a per-project key. |
 | `Json Data` | Blueprint-friendly JSON object, including a wildcard get/set for any variable type. |
@@ -336,7 +338,7 @@ If you also have the original ShatalovBehavior plugin installed, remove it: the 
 ## Rotating Component
 A general-purpose rotator, written from scratch for this plugin (no Hello Neighbor code or assets are used). It covers what the Mod Kit's Rotation Component exposes (state, angle, speed, loop, alpha, tick interval, state-change event) and goes further.
 Add **Rotating Component** to any Actor and drag it under the component you want to turn (a mesh, a light, a camera, a whole
-group): it rotates whatever it is attached to. To turn a different component, pick it in **Target Component** or call `Set Target`.
+group): it rotates whatever it is attached to. To turn a different component, attach the Rotating Component to it.
 The target's Mobility must be **Movable**.
 
 | Setting | What it does |
@@ -350,8 +352,31 @@ The target's Mobility must be **Movable**.
 
 Nodes (**Hello Neighbor > Rotation**): `Start Rotation`, `Stop Rotation` (with spin down), `Set Rotating`, `Reset Rotation`
 (restores the Begin Play transform), `Set Sweep Progress` (scrub a To Angle sweep from 0 to 1, e.g. a lever), `Play Forward` / `Play Reverse` / `Toggle Direction` (a door or gate that opens and closes, turning around smoothly mid-swing), `Rotate By` (one-off sweep, e.g. open a door 90 degrees in 1.5 s), `Spin At`, `Set Speed Multiplier`,
-`Set Target`, `Is Rotating`, `Get Current Speed`, `Get Sweep Progress`, `Get Cycle Count`.
+`Is Rotating`, `Get Current Speed`, `Get Sweep Progress`, `Get Cycle Count`.
 Events: `On Rotation Started`, `On Rotation Stopped`, `On Rotation Finished` (a Once sweep reached its end), `On Cycle Completed`.
+
+---
+
+## Climbing Box Component
+A box that makes Characters climbable: ladders, vines, pipes, ropes, scaffolding. Written from scratch (the Hello Neighbor ladder was studied for how it behaves, none of its code or assets are used) and not tied to any actor class.
+Add **Climbing Box Component** to any Actor and size the box around the climbable part. The box's red X arrow points out of the **front**, the side a character climbs from; the blue Z axis is the climbing direction (a tilted box is a sloped climb).
+
+A Character that walks into the box facing it grabs on, is pulled onto the centre line, and climbs while forward / back movement input is held (relative to where the player looks). It lets go at the top and bottom, by jumping, or when released from Blueprint. While climbing the character is in a custom movement mode the engine leaves alone, and returns to Falling when it lets go.
+
+| Setting | What it does |
+|---|---|
+| Auto Grab, Two Sided, Grab Facing Threshold | Grab on walking into the box; also climbable from the back; how directly the character must face it. |
+| Required Actor Tag, Regrab Cooldown | Limit who can climb; pause before the same character can grab again. |
+| Climb Speed, Hold Distance, Snap Speed | cm/s; how far in front of the centre line the character hangs; how fast it is pulled onto that line. |
+| Face Box, Turn Speed | Turn the character towards the box (skipped when the character already follows the camera yaw). |
+| Use Movement Input | Off = drive it yourself with `Set Climb Input`. |
+| Allow Jump Off, Jump Off Speed, Jump Off Up Speed | Jump button lets go and throws the character off the front. |
+| Top Exit Percent, Bottom Exit Percent | How far along the box counts as an end. Reaching the floor also lets go. |
+| Move To Top Exit, Top Exit Offset | At the top, place the character's feet at this point (box local space, relative to the centre of the top face). |
+
+Nodes (**Hello Neighbor > Climbing**): `Grab Climb`, `Release Climb` (optionally launching), `Release All`, `Set Climb Input`, `Is Climbing`, `Has Climbers`, `Get Climbers`, `Get Climb Progress`, `Get Climb Velocity`.
+Events: `On Climb Started (Character)`, `On Climb Ended (Character, Reason: Top / Bottom / Jump / Left Box / Released / Interrupted)`. Use them for animations, sounds or hands-on-ladder IK.
+It is meant for single player or the server; there is no client prediction.
 
 ---
 
