@@ -96,13 +96,13 @@ public:
 	* Serves as a support for accurately retrieving data from an object array.
 	* Служит поддержкой для точного извлечения данных из объекта-массива.
 	*/ 
-	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON")
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON", meta = (DisplayName = "Get Value as Json Data"))
 		bool GetValueAsObject(FString FieldName, UJsonData*& ObjectValue);
 	/*
 	* Serves to simple retrieving data from an object array.
 	* Служит для простого получения данных из объекта-массива.
 	*/
-	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON")
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON", meta = (DisplayName = "Get Value as Json Data Array"))
 		bool GetValueAsObjects(FString FieldName, TArray<UJsonData*>& ObjectsValue);
 	/*
 	* Get object by name from an object array. Use with GetValueAsObject().
@@ -183,6 +183,55 @@ public:
 	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Array")
 		bool GetValueAsInteger64Array(FString FieldName, TArray<int64>& Integer64Array);
 
+
+
+	// ---- Object, Class, Soft Object and Soft Class references ------------------------------------------------
+	// Objects are saved by path together with their class, so Get Value as Object returns what was saved, as it really is.
+	// Get Value as Object with Class casts it to As Class: a wrong class gives null and false, like a Blueprint cast.
+	// (Soft Object and Class are stored as plain paths, and a Class is already a class, so they have no "with Class" version.)
+	// Objects only come back if they still exist (level actors, loaded or loadable assets).
+
+	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Set Value as Object"))
+		bool SetValueAsObjectRef(FString FieldName, UObject* ObjectValue);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Object"))
+		bool GetValueAsObjectRef(FString FieldName, UObject*& ObjectValue);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Object with Class", DeterminesOutputType = "AsClass", DynamicOutputParam = "ObjectValue"))
+		bool GetValueAsObjectWithClass(FString FieldName, TSubclassOf<UObject> AsClass, UObject*& ObjectValue);
+
+	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Set Value as Object Array"))
+		bool SetValueAsObjectRefArray(FString FieldName, const TArray<UObject*>& ObjectArray);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Object Array"))
+		bool GetValueAsObjectRefArray(FString FieldName, TArray<UObject*>& ObjectArray);
+	/** Elements of another class come back as null (indices are kept) and the node returns false. */
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Object Array with Class", DeterminesOutputType = "AsClass", DynamicOutputParam = "ObjectArray"))
+		bool GetValueAsObjectArrayWithClass(FString FieldName, TSubclassOf<UObject> AsClass, TArray<UObject*>& ObjectArray);
+
+	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Set Value as Class"))
+		bool SetValueAsClass(FString FieldName, UClass* ClassValue);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Class"))
+		bool GetValueAsClass(FString FieldName, UClass*& ClassValue);
+	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Set Value as Class Array"))
+		bool SetValueAsClassArray(FString FieldName, const TArray<UClass*>& ClassArray);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Class Array"))
+		bool GetValueAsClassArray(FString FieldName, TArray<UClass*>& ClassArray);
+
+	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Set Value as Soft Object"))
+		bool SetValueAsSoftObject(FString FieldName, TSoftObjectPtr<UObject> SoftObjectValue);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Soft Object"))
+		bool GetValueAsSoftObject(FString FieldName, TSoftObjectPtr<UObject>& SoftObjectValue);
+	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Set Value as Soft Object Array"))
+		bool SetValueAsSoftObjectArray(FString FieldName, const TArray<TSoftObjectPtr<UObject>>& SoftObjectArray);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Soft Object Array"))
+		bool GetValueAsSoftObjectArray(FString FieldName, TArray<TSoftObjectPtr<UObject>>& SoftObjectArray);
+
+	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Set Value as Soft Class"))
+		bool SetValueAsSoftClass(FString FieldName, TSoftClassPtr<UObject> SoftClassValue);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Soft Class"))
+		bool GetValueAsSoftClass(FString FieldName, TSoftClassPtr<UObject>& SoftClassValue);
+	UFUNCTION(BlueprintCallable, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Set Value as Soft Class Array"))
+		bool SetValueAsSoftClassArray(FString FieldName, const TArray<TSoftClassPtr<UObject>>& SoftClassArray);
+	UFUNCTION(BlueprintPure, category = "Hello Neighbor|JSON|Reference", meta = (DisplayName = "Get Value as Soft Class Array"))
+		bool GetValueAsSoftClassArray(FString FieldName, TArray<TSoftClassPtr<UObject>>& SoftClassArray);
 
 	// Variable must be defined as UPROPERTY in header file. Use: JsonFindFProperty(AMyActor, MyVariable);
 	void SetValueAsWildcard(FString FieldName, FProperty* Property, void* ValuePtr)

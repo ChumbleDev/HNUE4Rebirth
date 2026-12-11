@@ -26,12 +26,13 @@ over time, each as its own self-contained piece.
 5. [Behavior (AI task system)](#behavior-ai-task-system)
 6. [Rotating Component](#rotating-component)
 7. [Climbing Box Component](#climbing-box-component)
-8. [JSON object (`Json Data`)](#json-object-json-data)
-9. [Editor toolbar](#editor-toolbar)
-10. [Blueprint reference](#blueprint-reference)
-11. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
-12. [Migrating from IgorSaves](#migrating-from-igorsaves)
-13. [Project layout & extending](#project-layout--extending)
+8. [Dragging Component](#dragging-component)
+9. [JSON object (`Json Data`)](#json-object-json-data)
+10. [Editor toolbar](#editor-toolbar)
+11. [Blueprint reference](#blueprint-reference)
+12. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
+13. [Migrating from IgorSaves](#migrating-from-igorsaves)
+14. [Project layout & extending](#project-layout--extending)
 
 ---
 
@@ -55,6 +56,7 @@ Everything appears in Blueprint under the **Hello Neighbor** category.
 | Object Extensions | Component-like logic you can add to **any** object, with Post Begin Play and four tick groups. |
 | Behavior | The Hello Neighbor style AI task system (priorities, queue, parallel tasks, random weighted Base tasks, move/anim/wait). |
 | Climbing Box Component | A Box Component that makes Characters climb: ladders, vines, pipes. Grab, climb up/down, jump off, top exit point. |
+| Dragging Component | Makes any actor draggable by any dragger, solid by default (collides, steps, slides) or phasing through everything. |
 | Rotating Component | Turns any Scene Component: continuous spin or sweep to an angle, easing, loop / ping-pong, spin up/down, pivot. |
 | Encrypted files | AES-256 with a per-project key. |
 | `Json Data` | Blueprint-friendly JSON object, including a wildcard get/set for any variable type. |
@@ -380,6 +382,25 @@ It is meant for single player or the server; there is no client prediction.
 
 ---
 
+## Dragging Component
+Add **Dragging Component** to an Actor to make it draggable: furniture, crates, carts. Call `Start Drag` with the dragger (usually the player's Character, from an interact or input event) and the actor follows it, keeping the offset it had when grabbed, until `Stop Drag`.
+Inspired by the Hello Neighbor pre-alpha's right hand, but it works with any actor and any dragger, and nothing from the game is used.
+
+| Setting | What it does |
+|---|---|
+| Can Be Dragged | Turn off to make it undraggable (lets go if dragged). |
+| **Phase Through Others** | Off (default): the actor is solid, it sweeps through the world, steps over low edges, slides along walls and never goes through anything. On: it follows the dragger exactly, through everything. |
+| Pull Dragger Back | When the actor is blocked, the dragger is pulled back too, so it cannot walk away from it. |
+| Apply Gravity, Max Step Height | The actor falls to the floor and stays on it; edges up to this high are stepped over (default 3 cm, like the original). |
+| Dragger Walk Speed | A Character dragger's Max Walk Speed while dragging (restored on release). 0 = leave it. |
+| Max Drag Distance | Let go if it gets further away than this. 0 = never. |
+| Ignore Dragger Collision | The dragger and the actor do not block each other, so you can push as well as pull. |
+
+Nodes (**Hello Neighbor > Dragging**): `Start Drag`, `Stop Drag`, `Is Being Dragged`, `Get Dragger`, `Get Dragging Component` (of an actor). Events: `On Drag Started`, `On Drag Ended`.
+A physics-simulating actor stops simulating while dragged and resumes when let go. The actor's root should be a primitive component set to Movable.
+
+---
+
 ## JSON object (`Json Data`)
 `UJsonData` is the object passed to your `On Save` / `On Load` events. Nodes live under **Hello Neighbor > JSON**:
 get/set for Bool, String, Float, Integer(64), Vector, Rotator, Transform, nested objects, and arrays of these, plus
@@ -390,6 +411,13 @@ For containers there are three more universal pairs, each taking any element typ
 Arrays and sets are written as JSON arrays and maps as JSON objects, so a Set restores in whatever order the engine chooses.
 Keep map keys to simple types (string, name, number, enum): they become JSON object keys.
 Nested objects returned by the getters are owned by their parent, so you don't need to keep references alive.
+The nested-object nodes are named **Get Value as Json Data** / **Get Value as Json Data Array** (they were "Get Value as Object(s)"; existing Blueprints keep working, only the name changed).
+
+**References** (Hello Neighbor > JSON > Reference), each with an array version:
+`Set/Get Value as Object` saves any object by path plus its class, and gets back what was saved, as it really is.
+`Get Value as Object with Class` has an extra **As Class** input and casts like a Blueprint cast: a wrong class gives null and false (the array version nulls the wrong elements and returns false).
+`Set/Get Value as Class`, `Set/Get Value as Soft Object` and `Set/Get Value as Soft Class` store plain paths, so there is no "with Class" version of them.
+Objects come back only if they still exist (level actors, loaded or loadable assets); a missing one gives null and false.
 
 ## Editor toolbar
 The level editor toolbar gets a **Clear Saves** button (bin with a red X, the same icon as the editor's Delete action) with a drop-down:

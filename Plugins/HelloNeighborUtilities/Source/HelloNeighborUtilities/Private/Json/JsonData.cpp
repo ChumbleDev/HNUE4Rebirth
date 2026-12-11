@@ -315,6 +315,263 @@ bool UJsonData::GetValueAsObjects(FString FieldName, TArray<UJsonData*>& Objects
     else return false;
 }
 
+// ---- Object, Class, Soft Object and Soft Class references ------------------------------------------------------
+
+namespace
+{
+	FString StripPIE(FString Path)
+	{
+		// "/Game/Maps/UEDPIE_0_Map.Map:..." -> "/Game/Maps/Map.Map:..."
+		const int32 At = Path.Find(TEXT("UEDPIE_"));
+		if (At != INDEX_NONE)
+		{
+			int32 End = At + 7;
+			while (End < Path.Len() && FChar::IsDigit(Path[End])) { ++End; }
+			if (End < Path.Len() && Path[End] == TEXT('_')) { Path.RemoveAt(At, End + 1 - At); }
+		}
+		return Path;
+	}
+
+	TSharedPtr<FJsonValue> ObjectToJson(const UObject* Object)
+	{
+		if (!IsValid(Object))
+		{
+			return MakeShared<FJsonValueNull>();
+		}
+		TSharedRef<FJsonObject> Out = MakeShared<FJsonObject>();
+		Out->SetStringField(TEXT("Class"), Object->GetClass()->GetPathName());
+		Out->SetStringField(TEXT("Path"), StripPIE(Object->GetPathName()));
+		return MakeShared<FJsonValueObject>(Out);
+	}
+
+	UObject* ResolvePath(const FString& Path)
+	{
+		if (Path.IsEmpty())
+		{
+			return nullptr;
+		}
+		FSoftObjectPath SoftPath(Path);
+		SoftPath.FixupForPIE();
+		UObject* Object = SoftPath.ResolveObject();
+		return Object ? Object : SoftPath.TryLoad();
+	}
+
+	UObject* ObjectFromJson(const TSharedPtr<FJsonValue>& Value)
+	{
+		if (!Value.IsValid() || Value->Type != EJson::Object)
+		{
+			return nullptr;
+		}
+		return ResolvePath(Value->AsObject()->GetStringField(TEXT("Path")));
+	}
+
+	bool IsPresent(const TSharedPtr<FJsonValue>& Value)
+	{
+		return Value.IsValid() && Value->Type != EJson::Null && Value->Type != EJson::None;
+	}
+
+	UClass* ClassFromString(const FString& Path)
+	{
+		if (Path.IsEmpty())
+		{
+			return nullptr;
+		}
+		UClass* Class = FSoftClassPath(Path).ResolveClass();
+		return Class ? Class : Cast<UClass>(FSoftObjectPath(Path).TryLoad());
+	}
+
+	TSharedPtr<FJsonValue> ClassToJson(const UClass* Class)
+	{
+		return Class ? TSharedPtr<FJsonValue>(MakeShared<FJsonValueString>(Class->GetPathName())) : TSharedPtr<FJsonValue>(MakeShared<FJsonValueNull>());
+	}
+}
+
+bool UJsonData::SetValueAsObjectRef(FString FieldName, UObject* ObjectValue)
+{
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	JsonParsed->SetField(FieldName, ObjectToJson(ObjectValue));
+	return true;
+}
+
+bool UJsonData::GetValueAsObjectRef(FString FieldName, UObject*& ObjectValue)
+{
+	ObjectValue = nullptr;
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	ObjectValue = ObjectFromJson(JsonParsed->TryGetField(FieldName));
+	return ObjectValue != nullptr;
+}
+
+bool UJsonData::GetValueAsObjectWithClass(FString FieldName, TSubclassOf<UObject> AsClass, UObject*& ObjectValue)
+{
+	UObject* Object = nullptr;
+	if (!GetValueAsObjectRef(FieldName, Object))
+	{
+		ObjectValue = nullptr;
+		return false;
+	}
+	if (AsClass && !Object->IsA(AsClass))
+	{
+		ObjectValue = nullptr;
+		return false;
+	}
+	ObjectValue = Object;
+	return true;
+}
+
+bool UJsonData::SetValueAsObjectRefArray(FString FieldName, const TArray<UObject*>& ObjectArray)
+{
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	TArray<TSharedPtr<FJsonValue>> Values;
+	for (const UObject* Object : ObjectArray) { Values.Add(ObjectToJson(Object)); }
+	JsonParsed->SetArrayField(FieldName, Values);
+	return true;
+}
+
+bool UJsonData::GetValueAsObjectRefArray(FString FieldName, TArray<UObject*>& ObjectArray)
+{
+	ObjectArray.Reset();
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	const TArray<TSharedPtr<FJsonValue>>* Values;
+	if (!JsonParsed->TryGetArrayField(FieldName, Values)) { return false; }
+	for (const TSharedPtr<FJsonValue>& Value : *Values) { ObjectArray.Add(ObjectFromJson(Value)); }
+	return true;
+}
+
+bool UJsonData::GetValueAsObjectArrayWithClass(FString FieldName, TSubclassOf<UObject> AsClass, TArray<UObject*>& ObjectArray)
+{
+	if (!GetValueAsObjectRefArray(FieldName, ObjectArray)) { return false; }
+	bool bAllMatch = true;
+	for (UObject*& Object : ObjectArray)
+	{
+		if (Object && AsClass && !Object->IsA(AsClass)) { Object = nullptr; bAllMatch = false; }
+	}
+	return bAllMatch;
+}
+
+bool UJsonData::SetValueAsClass(FString FieldName, UClass* ClassValue)
+{
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	JsonParsed->SetField(FieldName, ClassToJson(ClassValue));
+	return true;
+}
+
+bool UJsonData::GetValueAsClass(FString FieldName, UClass*& ClassValue)
+{
+	ClassValue = nullptr;
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	FString Path;
+	if (!JsonParsed->TryGetStringField(FieldName, Path)) { return false; }
+	ClassValue = ClassFromString(Path);
+	return ClassValue != nullptr;
+}
+
+bool UJsonData::SetValueAsClassArray(FString FieldName, const TArray<UClass*>& ClassArray)
+{
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	TArray<TSharedPtr<FJsonValue>> Values;
+	for (const UClass* Class : ClassArray) { Values.Add(ClassToJson(Class)); }
+	JsonParsed->SetArrayField(FieldName, Values);
+	return true;
+}
+
+bool UJsonData::GetValueAsClassArray(FString FieldName, TArray<UClass*>& ClassArray)
+{
+	ClassArray.Reset();
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	const TArray<TSharedPtr<FJsonValue>>* Values;
+	if (!JsonParsed->TryGetArrayField(FieldName, Values)) { return false; }
+	for (const TSharedPtr<FJsonValue>& Value : *Values)
+	{
+		FString Path;
+		ClassArray.Add(Value.IsValid() && Value->TryGetString(Path) ? ClassFromString(Path) : nullptr);
+	}
+	return true;
+}
+
+bool UJsonData::SetValueAsSoftObject(FString FieldName, TSoftObjectPtr<UObject> SoftObjectValue)
+{
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	JsonParsed->SetStringField(FieldName, StripPIE(SoftObjectValue.ToSoftObjectPath().ToString()));
+	return true;
+}
+
+bool UJsonData::GetValueAsSoftObject(FString FieldName, TSoftObjectPtr<UObject>& SoftObjectValue)
+{
+	SoftObjectValue = nullptr;
+	FString Path;
+	if (!IsValid(this) || !JsonParsed.IsValid() || !JsonParsed->TryGetStringField(FieldName, Path)) { return false; }
+	SoftObjectValue = TSoftObjectPtr<UObject>(FSoftObjectPath(Path));
+	return true;
+}
+
+bool UJsonData::SetValueAsSoftObjectArray(FString FieldName, const TArray<TSoftObjectPtr<UObject>>& SoftObjectArray)
+{
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	TArray<TSharedPtr<FJsonValue>> Values;
+	for (const TSoftObjectPtr<UObject>& Soft : SoftObjectArray)
+	{
+		Values.Add(MakeShared<FJsonValueString>(StripPIE(Soft.ToSoftObjectPath().ToString())));
+	}
+	JsonParsed->SetArrayField(FieldName, Values);
+	return true;
+}
+
+bool UJsonData::GetValueAsSoftObjectArray(FString FieldName, TArray<TSoftObjectPtr<UObject>>& SoftObjectArray)
+{
+	SoftObjectArray.Reset();
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	const TArray<TSharedPtr<FJsonValue>>* Values;
+	if (!JsonParsed->TryGetArrayField(FieldName, Values)) { return false; }
+	for (const TSharedPtr<FJsonValue>& Value : *Values)
+	{
+		FString Path;
+		SoftObjectArray.Add(Value.IsValid() && Value->TryGetString(Path) ? TSoftObjectPtr<UObject>(FSoftObjectPath(Path)) : TSoftObjectPtr<UObject>());
+	}
+	return true;
+}
+
+bool UJsonData::SetValueAsSoftClass(FString FieldName, TSoftClassPtr<UObject> SoftClassValue)
+{
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	JsonParsed->SetStringField(FieldName, SoftClassValue.ToSoftObjectPath().ToString());
+	return true;
+}
+
+bool UJsonData::GetValueAsSoftClass(FString FieldName, TSoftClassPtr<UObject>& SoftClassValue)
+{
+	SoftClassValue = nullptr;
+	FString Path;
+	if (!IsValid(this) || !JsonParsed.IsValid() || !JsonParsed->TryGetStringField(FieldName, Path)) { return false; }
+	SoftClassValue = TSoftClassPtr<UObject>(FSoftObjectPath(Path));
+	return true;
+}
+
+bool UJsonData::SetValueAsSoftClassArray(FString FieldName, const TArray<TSoftClassPtr<UObject>>& SoftClassArray)
+{
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	TArray<TSharedPtr<FJsonValue>> Values;
+	for (const TSoftClassPtr<UObject>& Soft : SoftClassArray)
+	{
+		Values.Add(MakeShared<FJsonValueString>(Soft.ToSoftObjectPath().ToString()));
+	}
+	JsonParsed->SetArrayField(FieldName, Values);
+	return true;
+}
+
+bool UJsonData::GetValueAsSoftClassArray(FString FieldName, TArray<TSoftClassPtr<UObject>>& SoftClassArray)
+{
+	SoftClassArray.Reset();
+	if (!IsValid(this) || !JsonParsed.IsValid()) { return false; }
+	const TArray<TSharedPtr<FJsonValue>>* Values;
+	if (!JsonParsed->TryGetArrayField(FieldName, Values)) { return false; }
+	for (const TSharedPtr<FJsonValue>& Value : *Values)
+	{
+		FString Path;
+		SoftClassArray.Add(Value.IsValid() && Value->TryGetString(Path) ? TSoftClassPtr<UObject>(FSoftObjectPath(Path)) : TSoftClassPtr<UObject>());
+	}
+	return true;
+}
+
 TSharedRef<FJsonValue> UJsonData::SetupValueWildcard(FProperty* Property, void* ValuePtr)
 {
     if (ValuePtr == NULL || Property == NULL)
