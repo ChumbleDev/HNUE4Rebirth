@@ -47,6 +47,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging", meta = (ClampMin = "0", EditCondition = "!bPhaseThroughOthers"))
 	float MaxStepHeight = 3.f;
 
+	/**
+	 * Off (default): when the dragger jumps or falls, the actor stays at the height it had (it follows the dragger on the ground,
+	 * including slopes and stairs, but not in the air). On: the actor goes up and down with the dragger, jumps included.
+	 * Only matters with Apply Gravity off (with gravity the actor always rests on the floor).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging", meta = (EditCondition = "!bApplyGravity || bPhaseThroughOthers"))
+	bool bFollowDraggerJumps = false;
+
 	/** If the dragger is a Character, its Max Walk Speed is set to this while dragging (heavy things slow you down). 0 or less = leave it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging", meta = (ClampMin = "0"))
 	float DraggerWalkSpeed = 100.f;
@@ -67,7 +75,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Dragging")
 	FDraggingEvent OnDragEnded;
 
-	/** Grabs the actor. It keeps its current offset to the dragger. Returns false if it can't be dragged or is already dragged by someone else. */
+	/**
+	 * Grabs the actor. It keeps its current offset to the dragger. Returns false if it can't be dragged, is already dragged by
+	 * someone else, or the dragger is standing on it or in the air (grabbing then would drop the dragger through it).
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Hello Neighbor|Dragging")
 	bool StartDrag(AActor* Dragger);
 
@@ -91,12 +102,16 @@ protected:
 
 private:
 	UPrimitiveComponent* GetBody() const;
-	/** Sweeps the owner by Delta: steps over low edges, slides along what blocks. Returns how far it got (fraction of Delta, 0..1). */
+	/** Moves the whole actor by Delta as far as every solid part of it can go. Returns the fraction of Delta it moved (0..1) and the blocking hit. */
+	float SweepMove(const FVector& Delta, FHitResult& OutHit);
+	/** SweepMove, plus stepping over low edges and sliding along what blocks. */
 	void MoveSolid(const FVector& Delta);
+	bool IsStandingOnOwner(const AActor* Other) const;
 
 	TWeakObjectPtr<AActor> Dragger;
 	FVector GrabOffset = FVector::ZeroVector;
 	float VerticalSpeed = 0.f;
+	float LastGroundedZ = 0.f;
 	float SavedWalkSpeed = 0.f;
 	bool bSavedSimulating = false;
 };

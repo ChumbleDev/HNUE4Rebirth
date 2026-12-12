@@ -391,12 +391,14 @@ Inspired by the Hello Neighbor pre-alpha's right hand, but it works with any act
 | Can Be Dragged | Turn off to make it undraggable (lets go if dragged). |
 | **Phase Through Others** | Off (default): the actor is solid, it sweeps through the world, steps over low edges, slides along walls and never goes through anything. On: it follows the dragger exactly, through everything. |
 | Pull Dragger Back | When the actor is blocked, the dragger is pulled back too, so it cannot walk away from it. |
+| Follow Dragger Jumps | Off (default): when the dragger jumps or falls the actor keeps its height (it still follows on the ground, slopes and stairs included). On: it goes up and down with the dragger. Only matters with Apply Gravity off. |
 | Apply Gravity, Max Step Height | The actor falls to the floor and stays on it; edges up to this high are stepped over (default 3 cm, like the original). |
 | Dragger Walk Speed | A Character dragger's Max Walk Speed while dragging (restored on release). 0 = leave it. |
 | Max Drag Distance | Let go if it gets further away than this. 0 = never. |
 | Ignore Dragger Collision | The dragger and the actor do not block each other, so you can push as well as pull. |
 
 Nodes (**Hello Neighbor > Dragging**): `Start Drag`, `Stop Drag`, `Is Being Dragged`, `Get Dragger`, `Get Dragging Component` (of an actor). Events: `On Drag Started`, `On Drag Ended`.
+Every solid part of the actor (not just its root) is swept, so a mesh under a plain scene root still collides. `Start Drag` returns false if the dragger is standing on the actor or in the air.
 A physics-simulating actor stops simulating while dragged and resumes when let go. The actor's root should be a primitive component set to Movable.
 
 ---

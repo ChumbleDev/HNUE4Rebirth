@@ -42,8 +42,21 @@ bool UDraggingComponent::StartDrag(AActor* NewDragger)
 	{
 		return Dragger.Get() == NewDragger;
 	}
+	// Standing on the actor, or airborne: the dragger would fall through it (they ignore each other while dragging).
+	if (IsStandingOnOwner(NewDragger))
+	{
+		return false;
+	}
+	if (const ACharacter* Character = Cast<ACharacter>(NewDragger))
+	{
+		if (Character->GetCharacterMovement() && Character->GetCharacterMovement()->IsFalling())
+		{
+			return false;
+		}
+	}
 
 	Dragger = NewDragger;
+	LastGroundedZ = NewDragger->GetActorLocation().Z;
 	GrabOffset = Owner->GetActorLocation() - NewDragger->GetActorLocation();
 	VerticalSpeed = 0.f;
 
@@ -58,10 +71,6 @@ bool UDraggingComponent::StartDrag(AActor* NewDragger)
 		if (bSavedSimulating)
 		{
 			Body->SetSimulatePhysics(false);
-		}
-		if (bIgnoreDraggerCollision)
-		{
-			Body->IgnoreActorWhenMoving(NewDragger, true);
 		}
 	}
 	if (bIgnoreDraggerCollision)
@@ -124,10 +133,6 @@ void UDraggingComponent::StopDrag()
 	}
 	if (UPrimitiveComponent* Body = GetBody())
 	{
-		if (IsValid(Old))
-		{
-			Body->IgnoreActorWhenMoving(Old, false);
-		}
 		if (bSavedSimulating)
 		{
 			Body->SetSimulatePhysics(true);
@@ -143,6 +148,98 @@ void UDraggingComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+bool UDraggingComponent::IsStandingOnOwner(const AActor* Other) const
+{
+	const AActor* Owner = GetOwner();
+	if (!IsValid(Other) || !IsValid(Owner))
+	{
+		return false;
+	}
+	if (const ACharacter* Character = Cast<ACharacter>(Other))
+	{
+		if (const UPrimitiveComponent* Base = Character->GetMovementBase())
+		{
+			if (Base->GetOwner() == Owner)
+			{
+				return true;
+			}
+		}
+	}
+	// Also: feet at or above the top of the actor and over it.
+	FVector OwnerOrigin, OwnerExtent, OtherOrigin, OtherExtent;
+	Owner->GetActorBounds(true, OwnerOrigin, OwnerExtent);
+	Other->GetActorBounds(true, OtherOrigin, OtherExtent);
+	const bool bAbove = OtherOrigin.Z - OtherExtent.Z >= OwnerOrigin.Z + OwnerExtent.Z - 10.f;
+	const bool bOver = FMath::Abs(OtherOrigin.X - OwnerOrigin.X) < OtherExtent.X + OwnerExtent.X
+		&& FMath::Abs(OtherOrigin.Y - OwnerOrigin.Y) < OtherExtent.Y + OwnerExtent.Y;
+	return bAbove && bOver;
+}
+
+float UDraggingComponent::SweepMove(const FVector& Delta, FHitResult& OutHit)
+{
+	AActor* Owner = GetOwner();
+	UWorld* World = GetWorld();
+	OutHit = FHitResult();
+	if (!World || Delta.IsNearlyZero(0.001f))
+	{
+		return 1.f;
+	}
+
+	// Sweep EVERY solid part of the actor. (Moving the actor with a sweep only tests its root component, which is
+	// usually just a scene root, so nothing would ever block it.)
+	FComponentQueryParams Params(SCENE_QUERY_STAT(DraggingSweep), Owner);
+	Params.AddIgnoredActor(Owner);
+	if (AActor* Master = Dragger.Get())
+	{
+		Params.AddIgnoredActor(Master);
+	}
+
+	float MinTime = 1.f;
+	TArray<UPrimitiveComponent*> Parts;
+	Owner->GetComponents<UPrimitiveComponent>(Parts);
+	for (UPrimitiveComponent* Part : Parts)
+	{
+		if (!IsValid(Part) || !Part->IsRegistered() || Part->GetCollisionEnabled() == ECollisionEnabled::NoCollision
+			|| Part->GetCollisionEnabled() == ECollisionEnabled::PhysicsOnly)
+		{
+			continue;
+		}
+		TArray<FHitResult> Hits;
+		const FVector From = Part->GetComponentLocation();
+		World->ComponentSweepMulti(Hits, Part, From, From + Delta, Part->GetComponentQuat(), Params);
+		for (const FHitResult& Hit : Hits)
+		{
+			if (!Hit.bBlockingHit)
+			{
+				continue;
+			}
+			float Time = Hit.Time;
+			if (Hit.bStartPenetrating)
+			{
+				// Already inside something: only stop if moving deeper in, let it move out.
+				if (FVector::DotProduct(Delta, Hit.Normal) >= 0.f)
+				{
+					continue;
+				}
+				Time = 0.f;
+			}
+			if (Time < MinTime)
+			{
+				MinTime = Time;
+				OutHit = Hit;
+			}
+		}
+	}
+
+	const float Skin = 0.5f / Delta.Size();
+	const float Allowed = FMath::Max(0.f, MinTime - (MinTime < 1.f ? Skin : 0.f));
+	if (Allowed > 0.f)
+	{
+		Owner->AddActorWorldOffset(Delta * Allowed, false, nullptr, ETeleportType::None);
+	}
+	return MinTime;
+}
+
 void UDraggingComponent::MoveSolid(const FVector& Delta)
 {
 	AActor* Owner = GetOwner();
@@ -151,25 +248,23 @@ void UDraggingComponent::MoveSolid(const FVector& Delta)
 		return;
 	}
 
-	const FVector Start = Owner->GetActorLocation();
 	FHitResult Hit;
-	Owner->SetActorLocation(Start + Delta, true, &Hit, ETeleportType::None);
-	if (!Hit.bBlockingHit)
+	const float Moved = SweepMove(Delta, Hit);
+	if (Moved >= 1.f)
 	{
 		return;
 	}
-	const FVector Remaining = Delta * (1.f - Hit.Time);
+	const FVector Remaining = Delta * (1.f - Moved);
 
 	// Step over a low edge: up, forward, down.
 	if (MaxStepHeight > 0.f)
 	{
 		const FVector Here = Owner->GetActorLocation();
-		FHitResult UpHit, ForwardHit, DownHit;
-		Owner->SetActorLocation(Here + FVector(0.f, 0.f, MaxStepHeight), true, &UpHit, ETeleportType::None);
-		Owner->SetActorLocation(Owner->GetActorLocation() + Remaining, true, &ForwardHit, ETeleportType::None);
-		if (!ForwardHit.bBlockingHit)
+		const FVector Step(0.f, 0.f, MaxStepHeight);
+		FHitResult StepHit;
+		if (SweepMove(Step, StepHit) >= 1.f && SweepMove(Remaining, StepHit) >= 1.f)
 		{
-			Owner->SetActorLocation(Owner->GetActorLocation() - FVector(0.f, 0.f, MaxStepHeight), true, &DownHit, ETeleportType::None);
+			SweepMove(-Step, StepHit);
 			return;
 		}
 		Owner->SetActorLocation(Here, false, nullptr, ETeleportType::None);
@@ -180,7 +275,7 @@ void UDraggingComponent::MoveSolid(const FVector& Delta)
 	if (!Slide.IsNearlyZero(0.01f))
 	{
 		FHitResult SlideHit;
-		Owner->SetActorLocation(Owner->GetActorLocation() + Slide, true, &SlideHit, ETeleportType::None);
+		SweepMove(Slide, SlideHit);
 	}
 }
 
@@ -196,7 +291,23 @@ void UDraggingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		return;
 	}
 
-	const FVector Desired = Master->GetActorLocation() + GrabOffset;
+	// Height the dragger counts as being at: its own, or (airborne, without Follow Dragger Jumps) where it last stood.
+	float DraggerZ = Master->GetActorLocation().Z;
+	if (!bFollowDraggerJumps)
+	{
+		const ACharacter* Character = Cast<ACharacter>(Master);
+		const bool bAirborne = Character && Character->GetCharacterMovement() && Character->GetCharacterMovement()->IsFalling();
+		if (bAirborne)
+		{
+			DraggerZ = LastGroundedZ;
+		}
+		else
+		{
+			LastGroundedZ = DraggerZ;
+		}
+	}
+	FVector Desired = Master->GetActorLocation() + GrabOffset;
+	Desired.Z = DraggerZ + GrabOffset.Z;
 
 	if (bPhaseThroughOthers)
 	{
@@ -216,8 +327,7 @@ void UDraggingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 			const float Gravity = GetWorld() ? FMath::Abs(GetWorld()->GetGravityZ()) : 980.f;
 			VerticalSpeed -= Gravity * DeltaTime;
 			FHitResult Hit;
-			Owner->SetActorLocation(Owner->GetActorLocation() + FVector(0.f, 0.f, VerticalSpeed * DeltaTime), true, &Hit, ETeleportType::None);
-			if (Hit.bBlockingHit)
+			if (SweepMove(FVector(0.f, 0.f, VerticalSpeed * DeltaTime), Hit) < 1.f)
 			{
 				VerticalSpeed = 0.f;
 			}
