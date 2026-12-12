@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
+#include "PhysicsEngine/BodySetup.h"
 
 UDraggingComponent::UDraggingComponent()
 {
@@ -205,8 +206,31 @@ float UDraggingComponent::SweepMove(const FVector& Delta, FHitResult& OutHit)
 			continue;
 		}
 		TArray<FHitResult> Hits;
-		const FVector From = Part->GetComponentLocation();
-		World->ComponentSweepMulti(Hits, Part, From, From + Delta, Part->GetComponentQuat(), Params);
+		UBodySetup* Setup = Part->GetBodySetup();
+		const bool bHasShapes = Setup && Setup->AggGeom.GetElementCount() > 0 && Setup->CollisionTraceFlag != CTF_UseComplexAsSimple;
+		if (!bUseBoundsForCollision && bHasShapes)
+		{
+			const FVector From = Part->GetComponentLocation();
+			World->ComponentSweepMulti(Hits, Part, From, From + Delta, Part->GetComponentQuat(), Params);
+		}
+		else
+		{
+			// Box around the part (its own shapes may be missing or unsweepable, e.g. complex-only collision).
+			const FBoxSphereBounds LocalBounds = Part->CalcBounds(FTransform::Identity);
+			const FTransform PartTransform = Part->GetComponentTransform();
+			const FVector Center = PartTransform.TransformPosition(LocalBounds.Origin);
+			const FVector Extent = (LocalBounds.BoxExtent * PartTransform.GetScale3D().GetAbs()).ComponentMax(FVector(1.f));
+			FCollisionQueryParams QueryParams;
+			FCollisionResponseParams ResponseParams;
+			Part->InitSweepCollisionParams(QueryParams, ResponseParams);
+			QueryParams.AddIgnoredActor(Owner);
+			if (AActor* Master = Dragger.Get())
+			{
+				QueryParams.AddIgnoredActor(Master);
+			}
+			World->SweepMultiByChannel(Hits, Center, Center + Delta, PartTransform.GetRotation(), Part->GetCollisionObjectType(),
+				FCollisionShape::MakeBox(Extent), QueryParams, ResponseParams);
+		}
 		for (const FHitResult& Hit : Hits)
 		{
 			if (!Hit.bBlockingHit)

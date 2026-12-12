@@ -392,6 +392,7 @@ Inspired by the Hello Neighbor pre-alpha's right hand, but it works with any act
 | **Phase Through Others** | Off (default): the actor is solid, it sweeps through the world, steps over low edges, slides along walls and never goes through anything. On: it follows the dragger exactly, through everything. |
 | Pull Dragger Back | When the actor is blocked, the dragger is pulled back too, so it cannot walk away from it. |
 | Follow Dragger Jumps | Off (default): when the dragger jumps or falls the actor keeps its height (it still follows on the ground, slopes and stairs included). On: it goes up and down with the dragger. Only matters with Apply Gravity off. |
+| Use Bounds For Collision | On (default): collision is tested with a box around each solid part, which works for any mesh. Off: the mesh's own simple collision is swept, which only works if it has simple collision (complex-only meshes would pass through everything). |
 | Apply Gravity, Max Step Height | The actor falls to the floor and stays on it; edges up to this high are stepped over (default 3 cm, like the original). |
 | Dragger Walk Speed | A Character dragger's Max Walk Speed while dragging (restored on release). 0 = leave it. |
 | Max Drag Distance | Let go if it gets further away than this. 0 = never. |

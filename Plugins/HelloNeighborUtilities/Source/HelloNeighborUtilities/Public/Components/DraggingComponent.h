@@ -35,6 +35,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging")
 	bool bPhaseThroughOthers = false;
 
+	/**
+	 * On (default): collision while dragging is tested with a box around each solid part of the actor, which works for any mesh.
+	 * Off: the parts' own simple collision shapes are used. Those only work when the mesh has simple collision (a mesh that
+	 * only has complex collision, or Use Complex Collision As Simple, has nothing to sweep and would pass through everything).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging", meta = (EditCondition = "!bPhaseThroughOthers"))
+	bool bUseBoundsForCollision = true;
+
 	/** If the dragged actor is blocked (a wall behind a push), the dragger is pulled back so it cannot walk away from it. Off: the actor just lags behind. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging", meta = (EditCondition = "!bPhaseThroughOthers"))
 	bool bPullDraggerBack = true;
