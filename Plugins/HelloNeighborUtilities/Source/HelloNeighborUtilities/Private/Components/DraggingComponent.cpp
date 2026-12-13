@@ -188,6 +188,8 @@ float UDraggingComponent::SweepMove(const FVector& Delta, FHitResult& OutHit)
 
 	// Sweep EVERY solid part of the actor. (Moving the actor with a sweep only tests its root component, which is
 	// usually just a scene root, so nothing would ever block it.)
+	// The box is a little smaller than the mesh, so resting on the floor or touching a wall is not a hit.
+	const float BoundsShrink = 0.5f;
 	FComponentQueryParams Params(SCENE_QUERY_STAT(DraggingSweep), Owner);
 	Params.AddIgnoredActor(Owner);
 	if (AActor* Master = Dragger.Get())
@@ -219,7 +221,7 @@ float UDraggingComponent::SweepMove(const FVector& Delta, FHitResult& OutHit)
 			const FBoxSphereBounds LocalBounds = Part->CalcBounds(FTransform::Identity);
 			const FTransform PartTransform = Part->GetComponentTransform();
 			const FVector Center = PartTransform.TransformPosition(LocalBounds.Origin);
-			const FVector Extent = (LocalBounds.BoxExtent * PartTransform.GetScale3D().GetAbs()).ComponentMax(FVector(1.f));
+			const FVector Extent = (LocalBounds.BoxExtent * PartTransform.GetScale3D().GetAbs() - FVector(BoundsShrink)).ComponentMax(FVector(0.5f));
 			FCollisionQueryParams QueryParams;
 			FCollisionResponseParams ResponseParams;
 			Part->InitSweepCollisionParams(QueryParams, ResponseParams);
@@ -234,6 +236,11 @@ float UDraggingComponent::SweepMove(const FVector& Delta, FHitResult& OutHit)
 		for (const FHitResult& Hit : Hits)
 		{
 			if (!Hit.bBlockingHit)
+			{
+				continue;
+			}
+			// Touching or moving away from a surface (resting on the floor, sliding along a wall) is not a block.
+			if (!Hit.bStartPenetrating && FVector::DotProduct(Delta, Hit.ImpactNormal) >= -KINDA_SMALL_NUMBER)
 			{
 				continue;
 			}
@@ -255,7 +262,7 @@ float UDraggingComponent::SweepMove(const FVector& Delta, FHitResult& OutHit)
 		}
 	}
 
-	const float Skin = 0.5f / Delta.Size();
+	const float Skin = 0.1f / Delta.Size();
 	const float Allowed = FMath::Max(0.f, MinTime - (MinTime < 1.f ? Skin : 0.f));
 	if (Allowed > 0.f)
 	{
@@ -361,7 +368,7 @@ void UDraggingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		{
 			FVector Error = Owner->GetActorLocation() - Desired;
 			Error.Z = 0.f;
-			if (Error.Size2D() > 1.f)
+			if (Error.Size2D() > 2.f)
 			{
 				// The actor could not follow: the dragger cannot go further either.
 				Master->SetActorLocation(Master->GetActorLocation() + Error, true, nullptr, ETeleportType::None);
