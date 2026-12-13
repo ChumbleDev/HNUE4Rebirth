@@ -73,3 +73,6 @@ Plugins/**/Intermediate/*
 # Cache files for the editor to use
 DerivedDataCache/*
 Plugins/UEFormat
+
+# Legacy files just clog up the project
+Plugins/HelloNeighborUtilities/_Legacy
