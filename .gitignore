@@ -75,4 +75,4 @@ DerivedDataCache/*
 Plugins/UEFormat
 
 # Legacy files just clog up the project
-Plugins/HelloNeighborUtilities/_Legacy
+Plugins/HelloNeighborUtilities/_Legacy/**
