@@ -6,12 +6,17 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "DrawDebugHelpers.h"
 #include "PhysicsEngine/BodySetup.h"
 
 UDraggingComponent::UDraggingComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = false;
+	// After movement and physics: the dragger's position is final for the frame (the character movement component ticks
+	// separately from the character actor, so ticking earlier follows a stale position on some frames and jitters).
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;
 }
 
 UDraggingComponent* UDraggingComponent::GetDraggingComponent(AActor* Actor)
@@ -260,6 +265,15 @@ float UDraggingComponent::SweepMove(const FVector& Delta, FHitResult& OutHit)
 				OutHit = Hit;
 			}
 		}
+	}
+
+	if (bDebugDragging && GEngine && OutHit.bBlockingHit)
+	{
+		GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 1.f, FColor::Red,
+			FString::Printf(TEXT("Dragging blocked by %s.%s  time %.2f  startPenetrating %d  normal %s"),
+				*GetNameSafe(OutHit.GetActor()), *GetNameSafe(OutHit.GetComponent()), MinTime, OutHit.bStartPenetrating ? 1 : 0, *OutHit.ImpactNormal.ToString()));
+		DrawDebugLine(World, OutHit.ImpactPoint, OutHit.ImpactPoint + OutHit.ImpactNormal * 40.f, FColor::Red, false, 0.5f, 0, 1.5f);
+		DrawDebugPoint(World, OutHit.ImpactPoint, 8.f, FColor::Yellow, false, 0.5f);
 	}
 
 	const float Skin = 0.1f / Delta.Size();

@@ -63,6 +63,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging", meta = (EditCondition = "!bApplyGravity || bPhaseThroughOthers"))
 	bool bFollowDraggerJumps = false;
 
+	/** Shows what is blocking the actor while it is dragged (on-screen text, plus a red line along the surface normal). Turn on to find out why it stops. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging|Debug")
+	bool bDebugDragging = false;
+
 	/** If the dragger is a Character, its Max Walk Speed is set to this while dragging (heavy things slow you down). 0 or less = leave it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dragging", meta = (ClampMin = "0"))
 	float DraggerWalkSpeed = 100.f;
