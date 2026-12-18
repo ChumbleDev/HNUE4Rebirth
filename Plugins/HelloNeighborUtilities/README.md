@@ -27,12 +27,13 @@ over time, each as its own self-contained piece.
 6. [Rotating Component](#rotating-component)
 7. [Climbing Box Component](#climbing-box-component)
 8. [Dragging Component](#dragging-component)
-9. [JSON object (`Json Data`)](#json-object-json-data)
-10. [Editor toolbar](#editor-toolbar)
-11. [Blueprint reference](#blueprint-reference)
-12. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
-13. [Migrating from IgorSaves](#migrating-from-igorsaves)
-14. [Project layout & extending](#project-layout--extending)
+9. [Hinge Component](#hinge-component)
+10. [JSON object (`Json Data`)](#json-object-json-data)
+11. [Editor toolbar](#editor-toolbar)
+12. [Blueprint reference](#blueprint-reference)
+13. [Naming and upgrading from older versions](#naming-and-upgrading-from-older-versions)
+14. [Migrating from IgorSaves](#migrating-from-igorsaves)
+15. [Project layout & extending](#project-layout--extending)
 
 ---
 
@@ -57,6 +58,7 @@ Everything appears in Blueprint under the **Hello Neighbor** category.
 | Behavior | The Hello Neighbor style AI task system (priorities, queue, parallel tasks, random weighted Base tasks, move/anim/wait). |
 | Climbing Box Component | A Box Component that makes Characters climb: ladders, vines, pipes. Grab, climb up/down, jump off, top exit point. |
 | Dragging Component | Makes any actor draggable by any dragger, solid by default (collides, steps, slides) or phasing through everything. |
+| Hinge Component | A stateless hinge for doors, lids and gates: snap to an angle, motor to an angle (with an event), or push it and let it swing, with limits, damping, blocking and pawns pushing it open. |
 | Rotating Component | Turns any Scene Component: continuous spin or sweep to an angle, easing, loop / ping-pong, spin up/down, pivot. |
 | Encrypted files | AES-256 with a per-project key. |
 | `Json Data` | Blueprint-friendly JSON object, including a wildcard get/set for any variable type. |
@@ -402,6 +404,33 @@ Inspired by the Hello Neighbor pre-alpha's right hand, but it works with any act
 Nodes (**Hello Neighbor > Dragging**): `Start Drag`, `Stop Drag`, `Is Being Dragged`, `Get Dragger`, `Get Dragging Component` (of an actor). Events: `On Drag Started`, `On Drag Ended`.
 Every solid part of the actor (not just its root) is swept, so a mesh under a plain scene root still collides. `Start Drag` returns false if the dragger is standing on the actor or in the air.
 A physics-simulating actor stops simulating while dragged and resumes when let go. The actor's root should be a primitive component set to Movable.
+
+---
+
+## Hinge Component
+A hinge for doors, lids, gates, hatches, cabinet doors and levers. It has **no open / closed states**: it just has an angle, and you decide how it gets there. Written from scratch (the Hello Neighbor ModKit door was only studied for how it behaves; none of its code or assets are used).
+
+**Setup:** attach the **Hinge Component** to the thing that swings (the door mesh) and place the component **on the hinge**: its location is the pivot, and **Hinge Axis** (in the component's own space, default Z = up) is the axis. The attach parent swings around it. Angle 0 is the pose the door was placed in.
+
+Three ways to move it, mix them freely:
+| Way | Use it for |
+|---|---|
+| `Set Angle` | Snap to an angle. Call it every frame from your own mover component and the hinge just follows. |
+| `Move To Angle` (`Toggle Between Angles`) | A motor drives there (speed, acceleration, ease-out) and fires **On Angle Reached**. |
+| `Push` / `Push Away From (Actor)` | Gives it speed; it then swings freely with damping and friction, bounces off its limits and settles. |
+
+| Setting | What it does |
+|---|---|
+| Hinge Axis, Start Angle | The axis in the component's space, and the angle it starts at. |
+| Limit Angle, Min / Max Angle, Limit Bounce | Default -90 to 90 so it can swing either way. Limit Bounce is the speed kept when a free swing hits a limit. |
+| Angular Damping, Friction | How quickly a free swing slows down and stops. |
+| Motor Speed / Acceleration / Gain, Tolerance, Hold Target | Motor strength, how it eases into the target, how close counts as arrived, and whether it keeps holding the target afterwards (a latched door that pushes back). |
+| Blocked By Collision | The swing stops when it would move into something solid that was not already touching it (a chair, a character), and fires **On Blocked**. The attach parent must be a primitive with collision. |
+| Pushed By Characters, Push Strength | Pawns walking into the door push it, by their speed at the point where they touch it. The door must block them. |
+
+Events: `On Angle Changed`, `On Angle Reached` (motor arrived), `On Settled` (at rest), `On Limit Reached` (with impact speed), `On Blocked`.
+Queries: `Get Angle`, `Get Angular Speed`, `Get Angle Alpha`, `Is Motor Active`, `Get Motor Target`, `Is Moving`, `Get Hinge Target`.
+Nothing ticks while it is at rest. `Stop Motor` gives up a motor that is pushing against an obstruction. A door that opens away from whoever pushes it: `Push Away From Actor` with the player.
 
 ---
 
